@@ -1,11 +1,23 @@
 import { Router } from 'express';
 import { alterarStatusSchema, criarMoradorSchema, editarMoradorSchema } from '@casacoliseu/shared';
 import { requireAdmin, requireAuth, usuarioLogado } from '../../middlewares/auth';
-import { alterarStatus, criarMorador, editarMorador, listarMoradores } from './moradores.service';
+import {
+  alterarStatus,
+  criarMorador,
+  editarMorador,
+  listarAtivos,
+  listarMoradores,
+} from './moradores.service';
 
 export const moradoresRoutes = Router();
 
-moradoresRoutes.use(requireAuth, requireAdmin);
+moradoresRoutes.use(requireAuth);
+
+moradoresRoutes.get('/ativos', async (_req, res) => {
+  res.json({ moradores: await listarAtivos() });
+});
+
+moradoresRoutes.use(requireAdmin);
 
 moradoresRoutes.get('/', async (_req, res) => {
   res.json({ moradores: await listarMoradores() });

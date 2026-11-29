@@ -83,3 +83,11 @@ export async function alterarStatus(
   const usuario = await prisma.user.update({ where: { id }, data: { ativo } });
   return paraMorador(usuario);
 }
+
+export function listarAtivos(): Promise<{ id: string; nome: string }[]> {
+  return prisma.user.findMany({
+    where: { ativo: true },
+    select: { id: true, nome: true },
+    orderBy: [{ nome: 'asc' }, { id: 'asc' }],
+  });
+}
