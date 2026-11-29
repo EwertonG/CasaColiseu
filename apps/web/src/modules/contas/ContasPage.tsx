@@ -1,14 +1,18 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { FolderOpen } from 'lucide-react';
-import { Card, CardHeader, IconButton } from '../../components/ui';
+import { FolderOpen, PencilLine } from 'lucide-react';
+import { Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { iconesAcao } from '../../lib/icones';
 import { mesAtual, mesPorExtenso } from '../../lib/meses';
+import { useSessao } from '../auth/useSessao';
 import { CardSaldo } from './CardSaldo';
+import { FormGasto } from './FormGasto';
 
 export function ContasPage() {
   const navigate = useNavigate();
+  const { ehAdmin } = useSessao();
   const atual = mesAtual();
+  const [novoGasto, setNovoGasto] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -30,11 +34,29 @@ export function ContasPage() {
               descricao="Fechamento de qualquer mês: aluguel, luz, água, caixinha, internet, gastos e quanto cada um paga."
               aoAbrir={() => navigate(`/contas/${atual.ano}/${atual.mes}`)}
             />
+            <Opcao
+              icone={<PencilLine className="size-4" aria-hidden />}
+              titulo={ehAdmin ? 'Lançar gasto' : 'Enviar gasto'}
+              descricao={
+                ehAdmin
+                  ? 'Lance uma compra feita por um morador ou pela caixinha. Entra direto na conta.'
+                  : 'Lance uma compra que você fez e quer dividir com alguém da casa. Entra na conta depois que o administrador aprovar.'
+              }
+              aoAbrir={() => setNovoGasto(true)}
+            />
           </ul>
         </Card>
 
         <CardSaldo mes={atual} />
       </div>
+
+      <Modal
+        aberto={novoGasto}
+        aoFechar={() => setNovoGasto(false)}
+        titulo={ehAdmin ? 'Lançar gasto' : 'Enviar gasto'}
+      >
+        {novoGasto && <FormGasto aoConcluir={() => setNovoGasto(false)} />}
+      </Modal>
     </div>
   );
 }
