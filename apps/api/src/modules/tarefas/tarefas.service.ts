@@ -1,6 +1,7 @@
 import { hojeIso, semanaDe, type SemanaTarefas, type Tarefa } from '@casacoliseu/shared';
 import { prisma } from '../../lib/prisma';
-import type { Prisma } from '../../generated/prisma/client';
+import { HttpError } from '../../lib/http-error';
+import type { Prisma, User } from '../../generated/prisma/client';
 
 const incluirResponsavel = {
   responsavel: { select: { id: true, nome: true } },
@@ -38,4 +39,31 @@ export async function listarSemana(dia = hojeIso()): Promise<SemanaTarefas> {
     orderBy: [{ prazo: 'asc' }, { titulo: 'asc' }],
   });
   return { inicio, fim, tarefas: tarefas.map(paraTarefa) };
+}
+
+async function buscarTarefa(id: string) {
+  const tarefa = await prisma.tarefa.findUnique({ where: { id } });
+  if (!tarefa) throw new HttpError(404, 'Tarefa não encontrada.');
+  return tarefa;
+}
+
+export async function marcarTarefa(id: string, feita: boolean, quem: User): Promise<Tarefa> {
+  const tarefa = await buscarTarefa(id);
+  const ehAdmin = quem.perfil === 'ADMIN';
+
+  if (!ehAdmin && tarefa.responsavelId !== quem.id) {
+    throw new HttpError(403, 'Você só pode concluir as suas próprias tarefas.');
+  }
+  if (!ehAdmin && !feita) {
+    throw new HttpError(403, 'Só o administrador pode desfazer uma tarefa concluída.');
+  }
+
+  const atualizada = await prisma.tarefa.update({
+    where: { id },
+    data: feita
+      ? { status: 'FEITA', concluidaEm: tarefa.concluidaEm ?? new Date() }
+      : { status: 'PENDENTE', concluidaEm: null },
+    include: incluirResponsavel,
+  });
+  return paraTarefa(atualizada);
 }
