@@ -4,6 +4,7 @@ import {
   type ContaFixaDoMes,
   type contaFixaSchema,
   type FechamentoDoMes,
+  type NotinhaEntrada,
   type TipoContaFixa,
 } from '@casacoliseu/shared';
 import type { z } from 'zod';
@@ -15,6 +16,11 @@ type DadosContaFixa = z.output<typeof contaFixaSchema>;
 
 const incluirContas = {
   contas: { include: { participantes: true } },
+  parcelas: {
+    where: { notinha: { status: 'APROVADA' } },
+    include: { notinha: { include: { participantes: true } } },
+    orderBy: [{ notinha: { data: 'asc' } }, { notinha: { createdAt: 'asc' } }],
+  },
 } satisfies Prisma.FechamentoInclude;
 
 type FechamentoCompleto = Prisma.FechamentoGetPayload<{ include: typeof incluirContas }>;
@@ -35,9 +41,13 @@ export async function fechamentoAberto(ano: number, mes: number) {
 }
 
 async function moradoresDoMes(fechamento: FechamentoCompleto | null) {
-  const referenciados = new Set(
-    fechamento?.contas.flatMap((c) => c.participantes.map((p) => p.moradorId)) ?? [],
-  );
+  const referenciados = new Set([
+    ...(fechamento?.contas.flatMap((c) => c.participantes.map((p) => p.moradorId)) ?? []),
+    ...(fechamento?.parcelas.flatMap(({ notinha }) => [
+      ...notinha.participantes.map((p) => p.moradorId),
+      ...(notinha.pagadorId ? [notinha.pagadorId] : []),
+    ]) ?? []),
+  ]);
   return prisma.user.findMany({
     where: { OR: [{ ativo: true }, { id: { in: [...referenciados] } }] },
     select: { id: true, nome: true, ativo: true },
@@ -71,6 +81,23 @@ function contasDoMes(
   });
 }
 
+function notinhasDoMes(fechamento: FechamentoCompleto | null): NotinhaEntrada[] {
+  return (fechamento?.parcelas ?? []).map(({ id, numero, valor, notinha }) => ({
+    id,
+    descricao:
+      notinha.parcelas > 1
+        ? `${notinha.descricao} (${numero}/${notinha.parcelas})`
+        : notinha.descricao,
+    valor,
+    pagador: notinha.pagadorId
+      ? { tipo: 'MORADOR', moradorId: notinha.pagadorId }
+      : { tipo: 'CAIXINHA' },
+    participantes: notinha.participantes.map((p) => ({ moradorId: p.moradorId, cotas: p.cotas })),
+    convidados: notinha.convidados,
+    observacaoConvidados: notinha.observacaoConvidados,
+  }));
+}
+
 export async function obterMes(ano: number, mes: number): Promise<FechamentoDoMes> {
   const fechamento = await buscarFechamento(ano, mes);
 
@@ -87,7 +114,7 @@ export async function obterMes(ano: number, mes: number): Promise<FechamentoDoMe
   const resultado = calcularFechamento({
     moradores: moradores.map((m) => m.id),
     contasFixas: contasFixas.filter((c) => c.lancada),
-    notinhas: [],
+    notinhas: notinhasDoMes(fechamento),
   });
 
   return {
