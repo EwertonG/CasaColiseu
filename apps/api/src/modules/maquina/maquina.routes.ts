@@ -8,11 +8,14 @@ import {
 } from '@casacoliseu/shared';
 import { requireAdmin, requireAuth, usuarioLogado } from '../../middlewares/auth';
 import {
+  aceitarPedidoTroca,
+  cancelarPedidoTroca,
   criarPedidoTroca,
   definirEscalaPadrao,
   definirMoradoresDoDia,
   gerarEscalaSemana,
   listarPedidosTroca,
+  recusarPedidoTroca,
 } from './maquina.service';
 
 export const maquinaRoutes = Router();
@@ -44,4 +47,19 @@ maquinaRoutes.post('/trocas', async (req, res) => {
   const dados = criarPedidoTrocaSchema.parse(req.body);
   const pedido = await criarPedidoTroca(dados, usuarioLogado(req));
   res.status(201).json({ pedido });
+});
+
+maquinaRoutes.post('/trocas/:id/aceitar', async (req, res) => {
+  const pedido = await aceitarPedidoTroca(req.params.id, usuarioLogado(req));
+  res.json({ pedido });
+});
+
+maquinaRoutes.post('/trocas/:id/recusar', async (req, res) => {
+  const pedido = await recusarPedidoTroca(req.params.id, usuarioLogado(req));
+  res.json({ pedido });
+});
+
+maquinaRoutes.post('/trocas/:id/cancelar', async (req, res) => {
+  const pedido = await cancelarPedidoTroca(req.params.id, usuarioLogado(req));
+  res.json({ pedido });
 });

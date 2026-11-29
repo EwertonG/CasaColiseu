@@ -295,3 +295,113 @@ export async function criarPedidoTroca(
 
   return paraPedidoTroca(criado);
 }
+
+export async function aceitarPedidoTroca(id: string, usuario: User): Promise<PedidoTroca> {
+  return prisma.$transaction(async (tx) => {
+    const pedido = await tx.pedidoTroca.findUnique({
+      where: { id },
+      include: { solicitante: true, destinatario: true },
+    });
+    if (!pedido) throw new HttpError(404, 'Pedido de troca não encontrado.');
+    if (pedido.destinatarioId !== usuario.id) {
+      throw new HttpError(403, 'Só o destinatário pode aceitar este pedido.');
+    }
+    if (pedido.status !== 'PENDENTE') {
+      throw new HttpError(409, 'Este pedido de troca não está mais pendente.');
+    }
+    if (!pedido.solicitante.ativo || !pedido.destinatario.ativo) {
+      throw new HttpError(409, 'Um dos moradores da troca não está mais ativo.');
+    }
+
+    const hoje = hojeSaoPaulo();
+    const dataSolIso = paraDataIso(pedido.diaSolicitante);
+    const dataDestIso = paraDataIso(pedido.diaDestinatario);
+    if (dataSolIso < hoje || dataDestIso < hoje) {
+      throw new HttpError(409, 'Um dos dias da troca já passou.');
+    }
+
+    const [diaSol, diaDest] = await Promise.all([
+      tx.diaMaquina.findUnique({
+        where: { data: pedido.diaSolicitante },
+        include: { moradores: selecaoMoradoresAtivos },
+      }),
+      tx.diaMaquina.findUnique({
+        where: { data: pedido.diaDestinatario },
+        include: { moradores: selecaoMoradoresAtivos },
+      }),
+    ]);
+
+    const idsSol = diaSol?.moradores.map((m) => m.id) ?? [];
+    const idsDest = diaDest?.moradores.map((m) => m.id) ?? [];
+
+    if (!idsSol.includes(pedido.solicitanteId)) {
+      throw new HttpError(409, 'A escala mudou e o solicitante não está mais no dia oferecido.');
+    }
+    if (!idsDest.includes(pedido.destinatarioId)) {
+      throw new HttpError(409, 'A escala mudou e você não está mais no dia pedido.');
+    }
+    if (idsSol.includes(pedido.destinatarioId) || idsDest.includes(pedido.solicitanteId)) {
+      throw new HttpError(409, 'A escala mudou e esta troca não faz mais sentido.');
+    }
+
+    const novosIdsSol = idsSol.map((mId) =>
+      mId === pedido.solicitanteId ? pedido.destinatarioId : mId,
+    );
+    const novosIdsDest = idsDest.map((mId) =>
+      mId === pedido.destinatarioId ? pedido.solicitanteId : mId,
+    );
+
+    await tx.diaMaquina.update({
+      where: { id: diaSol!.id },
+      data: { moradores: { set: novosIdsSol.map((mId) => ({ id: mId })) } },
+    });
+    await tx.diaMaquina.update({
+      where: { id: diaDest!.id },
+      data: { moradores: { set: novosIdsDest.map((mId) => ({ id: mId })) } },
+    });
+
+    const atualizado = await tx.pedidoTroca.update({
+      where: { id },
+      data: { status: 'ACEITO' },
+      include: includePedidoTroca,
+    });
+
+    return paraPedidoTroca(atualizado);
+  });
+}
+
+export async function recusarPedidoTroca(id: string, usuario: User): Promise<PedidoTroca> {
+  const pedido = await prisma.pedidoTroca.findUnique({ where: { id } });
+  if (!pedido) throw new HttpError(404, 'Pedido de troca não encontrado.');
+  if (pedido.destinatarioId !== usuario.id) {
+    throw new HttpError(403, 'Só o destinatário pode recusar este pedido.');
+  }
+  if (pedido.status !== 'PENDENTE') {
+    throw new HttpError(409, 'Este pedido de troca não está mais pendente.');
+  }
+
+  const atualizado = await prisma.pedidoTroca.update({
+    where: { id },
+    data: { status: 'RECUSADO' },
+    include: includePedidoTroca,
+  });
+  return paraPedidoTroca(atualizado);
+}
+
+export async function cancelarPedidoTroca(id: string, usuario: User): Promise<PedidoTroca> {
+  const pedido = await prisma.pedidoTroca.findUnique({ where: { id } });
+  if (!pedido) throw new HttpError(404, 'Pedido de troca não encontrado.');
+  if (pedido.solicitanteId !== usuario.id) {
+    throw new HttpError(403, 'Só quem pediu a troca pode cancelar.');
+  }
+  if (pedido.status !== 'PENDENTE') {
+    throw new HttpError(409, 'Este pedido de troca não está mais pendente.');
+  }
+
+  const atualizado = await prisma.pedidoTroca.update({
+    where: { id },
+    data: { status: 'CANCELADO' },
+    include: includePedidoTroca,
+  });
+  return paraPedidoTroca(atualizado);
+}
