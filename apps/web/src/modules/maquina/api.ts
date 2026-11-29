@@ -3,6 +3,7 @@ import type {
   CriarPedidoTrocaInput,
   DiaEscala,
   EscalaSemana,
+  ListaPedidosTroca,
   Morador,
   PedidoTroca,
 } from '@casacoliseu/shared';
@@ -44,6 +45,40 @@ export function useCriarPedidoTroca() {
   return useMutation({
     mutationFn: (dados: CriarPedidoTrocaInput) =>
       api<{ pedido: PedidoTroca }>('/maquina/trocas', { method: 'POST', body: dados }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_MAQUINA }),
+  });
+}
+
+export function usePedidosTroca() {
+  return useQuery({
+    queryKey: [...CHAVE_MAQUINA, 'trocas'],
+    queryFn: () => api<ListaPedidosTroca>('/maquina/trocas'),
+  });
+}
+
+export function useAceitarTroca() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ pedido: PedidoTroca }>(`/maquina/trocas/${id}/aceitar`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_MAQUINA }),
+  });
+}
+
+export function useRecusarTroca() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ pedido: PedidoTroca }>(`/maquina/trocas/${id}/recusar`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_MAQUINA }),
+  });
+}
+
+export function useCancelarTroca() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ pedido: PedidoTroca }>(`/maquina/trocas/${id}/cancelar`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_MAQUINA }),
   });
 }

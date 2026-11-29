@@ -1,19 +1,25 @@
 import { useState, type FormEvent } from 'react';
 import {
+  diaSemanaDe,
   hojeSaoPaulo,
   segundaDaSemana,
   somarDias,
   type DiaEscala,
   type Morador,
 } from '@casacoliseu/shared';
-import { Badge, Button, Card, CardHeader, Select } from '../../components/ui';
+import { Badge, Button, Card, CardHeader, IconButton, Select } from '../../components/ui';
 import { cn } from '../../lib/cn';
+import { iconesAcao } from '../../lib/icones';
 import { useSessao } from '../auth/useSessao';
 import {
+  useAceitarTroca,
   useAlterarDiaMaquina,
+  useCancelarTroca,
   useCriarPedidoTroca,
   useEscalaSemana,
   useMoradoresAtivos,
+  usePedidosTroca,
+  useRecusarTroca,
 } from './api';
 
 const rotuloCurto: Record<number, string> = {
@@ -49,6 +55,10 @@ const rotuloTroca: Record<number, string> = {
 function formatarDiaMes(dataIso: string) {
   const [, mes, dia] = dataIso.split('-');
   return `${dia}/${mes}`;
+}
+
+function formatarDiaTroca(dataIso: string) {
+  return `${rotuloTroca[diaSemanaDe(dataIso)]}, ${formatarDiaMes(dataIso)}`;
 }
 
 function listarTextos(itens: string[]) {
@@ -158,14 +168,17 @@ export function MaquinaPage() {
         )}
       </Card>
 
-      {escala && usuario && meusDias.length > 0 && (
-        <div className="grid items-start gap-4 md:grid-cols-2">
-          <CardPedirTroca
-            dias={escala.dias}
-            meusDias={meusDias}
-            usuarioId={usuario.id}
-            hoje={hoje}
-          />
+      {escala && usuario && (
+        <div className={cn('grid items-start gap-4', meusDias.length > 0 && 'md:grid-cols-2')}>
+          {meusDias.length > 0 && (
+            <CardPedirTroca
+              dias={escala.dias}
+              meusDias={meusDias}
+              usuarioId={usuario.id}
+              hoje={hoje}
+            />
+          )}
+          <CardPedidosTroca />
         </div>
       )}
     </div>
@@ -416,6 +429,119 @@ function CardPedirTroca({ dias, meusDias, usuarioId, hoje }: CardPedirTrocaProps
           </Button>
         </form>
       )}
+    </Card>
+  );
+}
+
+function CardPedidosTroca() {
+  const { concluir: Concluir, recusar: Recusar } = iconesAcao;
+  const { data: trocas, isPending, error } = usePedidosTroca();
+  const aceitar = useAceitarTroca();
+  const recusar = useRecusarTroca();
+  const cancelar = useCancelarTroca();
+
+  const recebidos = trocas?.recebidos ?? [];
+  const enviados = trocas?.enviados ?? [];
+  const ocupado = aceitar.isPending || recusar.isPending || cancelar.isPending;
+  const erroAcao = aceitar.error ?? recusar.error ?? cancelar.error;
+
+  const limparErros = () => {
+    aceitar.reset();
+    recusar.reset();
+    cancelar.reset();
+  };
+
+  return (
+    <Card>
+      <CardHeader titulo="Pedidos de troca" lateral={`${recebidos.length} aguardando você`} />
+
+      {isPending && <p className="py-4 text-sm text-texto-suave">Carregando pedidos...</p>}
+
+      {error && <p className="py-4 text-sm text-perigo">{error.message}</p>}
+
+      {erroAcao && (
+        <p role="alert" className="mb-3 rounded-lg bg-perigo-claro px-3 py-2 text-sm text-perigo">
+          {erroAcao.message}
+        </p>
+      )}
+
+      {trocas && recebidos.length === 0 && enviados.length === 0 && (
+        <p className="py-2 text-sm text-texto-suave">Nenhum pedido de troca pendente.</p>
+      )}
+
+      {trocas && (recebidos.length > 0 || enviados.length > 0) && (
+        <ul className="divide-y divide-borda border-t border-borda">
+          {recebidos.map((pedido) => (
+            <li key={pedido.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="text-[15px] font-medium">
+                  {pedido.solicitante.nome} quer trocar o dia dele
+                </p>
+                <p className="text-sm text-texto-suave">
+                  {formatarDiaTroca(pedido.diaSolicitante)}, pelo seu dia,{' '}
+                  {formatarDiaTroca(pedido.diaDestinatario)}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <IconButton
+                  rotulo={`Aceitar troca com ${pedido.solicitante.nome}`}
+                  variante="escuro"
+                  disabled={ocupado}
+                  onClick={() => {
+                    limparErros();
+                    aceitar.mutate(pedido.id);
+                  }}
+                >
+                  <Concluir />
+                </IconButton>
+                <IconButton
+                  rotulo={`Recusar troca com ${pedido.solicitante.nome}`}
+                  variante="contorno"
+                  disabled={ocupado}
+                  onClick={() => {
+                    limparErros();
+                    recusar.mutate(pedido.id);
+                  }}
+                >
+                  <Recusar />
+                </IconButton>
+              </div>
+            </li>
+          ))}
+
+          {enviados.map((pedido) => (
+            <li key={pedido.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="text-[15px] font-medium">
+                  Pedido enviado para {pedido.destinatario.nome}
+                </p>
+                <p className="text-sm text-texto-suave">
+                  seu dia, {formatarDiaTroca(pedido.diaSolicitante)}, por{' '}
+                  {formatarDiaTroca(pedido.diaDestinatario)}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Badge tom="aviso">Pendente</Badge>
+                <Button
+                  variante="secundario"
+                  tamanho="sm"
+                  disabled={ocupado}
+                  onClick={() => {
+                    limparErros();
+                    cancelar.mutate(pedido.id);
+                  }}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-4 text-sm text-texto-suave">
+        Quando você aceita, a escala é atualizada para todos.
+      </p>
     </Card>
   );
 }
