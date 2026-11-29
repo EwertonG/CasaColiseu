@@ -13,7 +13,8 @@ import { reais } from '../../lib/dinheiro';
 import { iconesAcao } from '../../lib/icones';
 import { mesAtual, mesPorExtenso, somarMeses, type AnoMes } from '../../lib/meses';
 import { useSessao } from '../auth/useSessao';
-import { useMes } from './api';
+import { useMarcarAcerto, useMes } from './api';
+import { CardPix } from './Pix';
 
 function lerMes(params: { ano?: string; mes?: string }): AnoMes {
   const ano = Number(params.ano);
@@ -27,7 +28,7 @@ function lerMes(params: { ano?: string; mes?: string }): AnoMes {
 export function FechamentoPage() {
   const periodo = lerMes(useParams());
   const navigate = useNavigate();
-  const { usuario } = useSessao();
+  const { usuario, ehAdmin } = useSessao();
   const { data, isPending, error, refetch } = useMes(periodo);
 
   const irPara = (alvo: AnoMes) => navigate(`/contas/${alvo.ano}/${alvo.mes}`);
@@ -76,6 +77,18 @@ export function FechamentoPage() {
               moradores={data.resultado.moradores}
               nomeDe={nomeDe}
               usuarioId={usuario?.id}
+              colunaExtra={{
+                titulo: 'Situação',
+                celula: (m) => (
+                  <Situacao
+                    morador={m}
+                    acertado={data.acertados.includes(m.moradorId)}
+                    periodo={periodo}
+                    podeMarcar={ehAdmin && data.status !== 'NAO_INICIADO'}
+                    nome={nomeDe(m.moradorId)}
+                  />
+                ),
+              }}
             />
           </Card>
 
@@ -171,6 +184,44 @@ function TabelaMoradores({ moradores, nomeDe, usuarioId, colunaExtra }: TabelaPr
   );
 }
 
+type SituacaoProps = {
+  morador: ResultadoMorador;
+  acertado: boolean;
+  periodo: AnoMes;
+  podeMarcar: boolean;
+  nome: string;
+};
+
+function Situacao({ morador, acertado, periodo, podeMarcar, nome }: SituacaoProps) {
+  const marcar = useMarcarAcerto(periodo);
+  const { concluir: Marcar, desfazer: Desmarcar } = iconesAcao;
+
+  const badge = acertado ? (
+    <Badge tom="sucesso">Acertado</Badge>
+  ) : morador.saldo > 0 ? (
+    <Badge tom="aviso">A pagar</Badge>
+  ) : morador.saldo < 0 ? (
+    <Badge>A receber</Badge>
+  ) : (
+    <Badge>Em dia</Badge>
+  );
+
+  return (
+    <span className="inline-flex items-center justify-end gap-2">
+      {badge}
+      {podeMarcar && (
+        <IconButton
+          rotulo={acertado ? `Desfazer acerto de ${nome}` : `Marcar ${nome} como acertado`}
+          disabled={marcar.isPending}
+          onClick={() => marcar.mutate({ moradorId: morador.moradorId, acertado: !acertado })}
+        >
+          {acertado ? <Desmarcar /> : <Marcar />}
+        </IconButton>
+      )}
+    </span>
+  );
+}
+
 function ContasFixas({ data }: { data: FechamentoDoMes }) {
   return (
     <Card>
@@ -201,6 +252,7 @@ function Resumo({ data }: { data: FechamentoDoMes }) {
   const comConvidados = notinhas.filter((n) => n.convidados > 0);
   return (
     <div className="space-y-4">
+      <CardPix pix={data.pix} />
       <Card>
         <CardHeader titulo="Caixinha do mês" lateral={reais(caixinha.saldoDoMes)} />
         <dl className="space-y-1 border-t border-borda pt-3 text-sm">
