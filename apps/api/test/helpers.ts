@@ -39,6 +39,7 @@ export async function limparUsuarios() {
 }
 
 export async function limparMaquina() {
+  await prisma.pedidoTroca.deleteMany();
   await prisma.diaMaquina.deleteMany();
   await prisma.escalaPadrao.deleteMany();
 }
