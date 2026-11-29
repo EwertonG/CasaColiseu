@@ -60,5 +60,12 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Testes
-        run: npm test
+      - name: Testes com cobertura
+        run: npm run test:cov -w @casacoliseu/api
+
+      - name: Enviar relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: apps/api/coverage
