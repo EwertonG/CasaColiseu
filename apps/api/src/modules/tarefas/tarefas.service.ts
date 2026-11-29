@@ -1,4 +1,11 @@
-import { hojeIso, semanaDe, type SemanaTarefas, type Tarefa } from '@casacoliseu/shared';
+import {
+  hojeIso,
+  semanaDe,
+  type SemanaTarefas,
+  type Tarefa,
+  type tarefaSchema,
+} from '@casacoliseu/shared';
+import type { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/http-error';
 import type { Prisma, User } from '../../generated/prisma/client';
@@ -66,4 +73,38 @@ export async function marcarTarefa(id: string, feita: boolean, quem: User): Prom
     include: incluirResponsavel,
   });
   return paraTarefa(atualizada);
+}
+
+type DadosTarefa = z.output<typeof tarefaSchema>;
+
+async function garantirResponsavelAtivo(responsavelId: string) {
+  const responsavel = await prisma.user.findUnique({ where: { id: responsavelId } });
+  if (!responsavel || !responsavel.ativo) {
+    throw new HttpError(400, 'Escolha um morador ativo como responsável.');
+  }
+}
+
+export async function criarTarefa({ prazo, ...dados }: DadosTarefa): Promise<Tarefa> {
+  await garantirResponsavelAtivo(dados.responsavelId);
+  const tarefa = await prisma.tarefa.create({
+    data: { ...dados, prazo: paraDate(prazo) },
+    include: incluirResponsavel,
+  });
+  return paraTarefa(tarefa);
+}
+
+export async function editarTarefa(id: string, { prazo, ...dados }: DadosTarefa): Promise<Tarefa> {
+  await buscarTarefa(id);
+  await garantirResponsavelAtivo(dados.responsavelId);
+  const tarefa = await prisma.tarefa.update({
+    where: { id },
+    data: { ...dados, prazo: paraDate(prazo) },
+    include: incluirResponsavel,
+  });
+  return paraTarefa(tarefa);
+}
+
+export async function excluirTarefa(id: string) {
+  await buscarTarefa(id);
+  await prisma.tarefa.delete({ where: { id } });
 }
