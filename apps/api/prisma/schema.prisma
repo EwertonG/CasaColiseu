@@ -13,15 +13,37 @@ enum Perfil {
 }
 
 model User {
+  id           String         @id @default(cuid())
+  nome         String
+  usuario      String         @unique
+  email        String?        @unique
+  senhaHash    String         @map("senha_hash")
+  perfil       Perfil         @default(MORADOR)
+  ativo        Boolean        @default(true)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  escalaPadrao EscalaPadrao[]
+  diasMaquina  DiaMaquina[]
+
+  @@map("usuarios")
+}
+
+model EscalaPadrao {
   id        String   @id @default(cuid())
-  nome      String
-  usuario   String   @unique
-  email     String?  @unique
-  senhaHash String   @map("senha_hash")
-  perfil    Perfil   @default(MORADOR)
-  ativo     Boolean  @default(true)
+  diaSemana Int      @unique @map("dia_semana")
+  moradores User[]
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@map("usuarios")
+  @@map("escala_padrao")
+}
+
+model DiaMaquina {
+  id        String   @id @default(cuid())
+  data      DateTime @unique @db.Date
+  moradores User[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("dias_maquina")
 }
