@@ -6,3 +6,4 @@ export const APP_NAME = 'CasaColiseu';
 
 export * from './auth';
 export * from './moradores';
+export * from './maquina';
