@@ -9,7 +9,7 @@ import { useExcluirTarefa, useSalvarTarefa } from './api';
 
 type FormTarefaProps = {
   tarefa?: Tarefa;
-  aoConcluir: () => void;
+  aoConcluir: (prazo?: string) => void;
 };
 
 export function FormTarefa({ tarefa, aoConcluir }: FormTarefaProps) {
@@ -37,7 +37,7 @@ export function FormTarefa({ tarefa, aoConcluir }: FormTarefaProps) {
     salvar.mutate(
       { id: tarefa?.id, dados },
       {
-        onSuccess: aoConcluir,
+        onSuccess: ({ tarefa }) => aoConcluir(tarefa.prazo),
         onError: (erro) => {
           if (!(erro instanceof ApiError)) return;
           for (const { campo, mensagem } of erro.campos) {
@@ -94,7 +94,7 @@ export function FormTarefa({ tarefa, aoConcluir }: FormTarefaProps) {
               variante="perigo"
               className="mr-auto"
               disabled={excluir.isPending}
-              onClick={() => excluir.mutate(tarefa.id, { onSuccess: aoConcluir })}
+              onClick={() => excluir.mutate(tarefa.id, { onSuccess: () => aoConcluir() })}
             >
               {excluir.isPending ? 'Excluindo...' : 'Confirmar exclusão'}
             </Button>
@@ -107,7 +107,7 @@ export function FormTarefa({ tarefa, aoConcluir }: FormTarefaProps) {
               Excluir tarefa
             </Button>
           ))}
-        <Button variante="secundario" onClick={aoConcluir}>
+        <Button variante="secundario" onClick={() => aoConcluir()}>
           Cancelar
         </Button>
         <Button type="submit" disabled={salvar.isPending}>

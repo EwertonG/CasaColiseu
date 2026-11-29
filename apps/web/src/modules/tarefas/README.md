@@ -1,5 +1,5 @@
 # Tarefas (site)
 
-Tela de tarefas: minhas tarefas, andamento da semana e tarefas dos outros moradores.
+Minhas tarefas, andamento da semana, tarefas dos outros moradores, navegação entre semanas e modal de criar/editar/excluir (admin).
 
-Previsto para o **Dia 12** do plano.
+Implementado no **Dia 12**.

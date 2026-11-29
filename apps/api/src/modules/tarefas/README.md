@@ -1,5 +1,7 @@
 # Tarefas (API)
 
-Tarefas da casa com responsável, prazo e status. Morador conclui as próprias; administrador gerencia todas.
+- `GET /tarefas?semana=YYYY-MM-DD`: tarefas da semana (segunda a domingo) de moradores ativos
+- `PATCH /tarefas/:id/status`: morador conclui a própria; admin conclui ou desfaz qualquer uma
+- `POST /tarefas`, `PATCH /tarefas/:id`, `DELETE /tarefas/:id`: só administrador
 
-Previsto para o **Dia 11** do plano.
+Implementado no **Dia 11**.

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { hojeIso, inicioDaSemana, type Tarefa } from '@casacoliseu/shared';
+import { ChevronLeft } from 'lucide-react';
+import { hojeIso, inicioDaSemana, somarDias, type Tarefa } from '@casacoliseu/shared';
 import { Badge, Button, Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { iconesAcao } from '../../lib/icones';
 import { diaMes, rotuloPrazo } from '../../lib/datas';
@@ -11,7 +12,8 @@ type ModalTarefa = { tarefa?: Tarefa } | null;
 
 export function TarefasPage() {
   const { usuario, ehAdmin } = useSessao();
-  const [semana] = useState(() => inicioDaSemana(hojeIso()));
+  const estaSemana = inicioDaSemana(hojeIso());
+  const [semana, setSemana] = useState(estaSemana);
   const { data, isPending, error, refetch } = useTarefasDaSemana(semana);
   const [modal, setModal] = useState<ModalTarefa>(null);
   const editar = ehAdmin ? (tarefa: Tarefa) => setModal({ tarefa }) : undefined;
@@ -28,12 +30,13 @@ export function TarefasPage() {
         <div>
           <h1 className="font-sans text-3xl font-semibold">Tarefas</h1>
           <p className="mt-1 text-texto-suave">
-            {data
-              ? `${feitas} de ${tarefas.length} tarefas da semana feitas, ${tarefas.length - feitas} pendentes.`
-              : 'Tarefas da casa desta semana.'}
+            {data ? resumoSemana(feitas, tarefas.length) : 'Tarefas da casa desta semana.'}
           </p>
         </div>
-        {ehAdmin && <Button onClick={() => setModal({})}>Nova tarefa</Button>}
+        <div className="flex flex-wrap items-center gap-2">
+          <NavegarSemana semana={semana} estaSemana={estaSemana} aoMudar={setSemana} />
+          {ehAdmin && <Button onClick={() => setModal({})}>Nova tarefa</Button>}
+        </div>
       </header>
 
       {error && (
@@ -104,11 +107,39 @@ export function TarefasPage() {
           <FormTarefa
             key={modal.tarefa?.id ?? 'nova'}
             tarefa={modal.tarefa}
-            aoConcluir={() => setModal(null)}
+            aoConcluir={(prazo) => {
+              if (prazo) setSemana(inicioDaSemana(prazo));
+              setModal(null);
+            }}
           />
         )}
       </Modal>
     </div>
+  );
+}
+
+type NavegarSemanaProps = {
+  semana: string;
+  estaSemana: string;
+  aoMudar: (semana: string) => void;
+};
+
+function NavegarSemana({ semana, estaSemana, aoMudar }: NavegarSemanaProps) {
+  const { abrir: Proxima } = iconesAcao;
+  return (
+    <>
+      {semana !== estaSemana && (
+        <Button variante="link" tamanho="sm" onClick={() => aoMudar(estaSemana)}>
+          Esta semana
+        </Button>
+      )}
+      <IconButton rotulo="Semana anterior" onClick={() => aoMudar(somarDias(semana, -7))}>
+        <ChevronLeft />
+      </IconButton>
+      <IconButton rotulo="Próxima semana" onClick={() => aoMudar(somarDias(semana, 7))}>
+        <Proxima />
+      </IconButton>
+    </>
   );
 }
 
@@ -156,6 +187,13 @@ function Andamento({ feitas, total, periodo }: AndamentoProps) {
       </p>
     </Card>
   );
+}
+
+function resumoSemana(feitas: number, total: number) {
+  if (total === 0) return 'Nenhuma tarefa nesta semana.';
+  const pendentes = total - feitas;
+  const tarefas = total === 1 ? 'tarefa da semana feita' : 'tarefas da semana feitas';
+  return `${feitas} de ${total} ${tarefas}, ${pendentes} ${pendentes === 1 ? 'pendente' : 'pendentes'}.`;
 }
 
 function pendentesPrimeiro(lista: Tarefa[]) {
