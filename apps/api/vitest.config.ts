@@ -15,7 +15,8 @@ export default defineConfig({
     },
     coverage: {
       provider: 'v8',
-      reporter: [['text', { skipFull: false }], 'lcov', 'html'],
+      reporter: [['text', { skipFull: false }], 'lcov', 'html', 'json-summary', 'json'],
+      reportOnFailure: true,
       include: ['src/**/*.ts'],
       exclude: ['src/server.ts', 'src/types/**', 'src/generated/**'],
     },

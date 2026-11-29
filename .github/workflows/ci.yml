@@ -15,6 +15,9 @@ jobs:
     name: Lint, build e testes
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
 
     services:
       postgres:
@@ -69,3 +72,11 @@ jobs:
         with:
           name: cobertura
           path: apps/api/coverage
+
+      - name: Comentar cobertura no PR
+        if: always() && github.event_name == 'pull_request'
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          working-directory: apps/api
+          name: API
+          file-coverage-mode: all
