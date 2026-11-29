@@ -43,6 +43,7 @@ export async function limparUsuarios() {
 
 export async function limparContas() {
   await prisma.fechamento.deleteMany();
+  await prisma.configuracaoPix.deleteMany();
 }
 
 export async function entrar(app: Express, usuario: string, senha = SENHA_TESTE) {

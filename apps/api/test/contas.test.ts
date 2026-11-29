@@ -188,3 +188,75 @@ describe('fechar e reabrir o mês', () => {
     expect(respostas.map((r) => r.status)).toEqual([403, 403]);
   });
 });
+
+describe('Pix de quem recebe', () => {
+  it('admin configura e todos veem, inclusive dentro do mês', async () => {
+    const salvar = await request(app)
+      .put('/contas/pix')
+      .set('Cookie', cookieAdmin)
+      .send({ nomeRecebedor: '  Tesoureiro da casa ', chavePix: 'chave-de-teste' });
+    expect(salvar.status).toBe(200);
+
+    const pix = await request(app).get('/contas/pix').set('Cookie', cookieMorador);
+    expect(pix.body.pix).toEqual({
+      nomeRecebedor: 'Tesoureiro da casa',
+      chavePix: 'chave-de-teste',
+    });
+    const mes: FechamentoDoMes = (await request(app).get(MES).set('Cookie', cookieMorador)).body;
+    expect(mes.pix?.chavePix).toBe('chave-de-teste');
+  });
+
+  it('sem configuração, o Pix vem vazio', async () => {
+    const pix = await request(app).get('/contas/pix').set('Cookie', cookieMorador);
+    expect(pix.body.pix).toBeNull();
+  });
+
+  it('só o admin configura, e com dados válidos', async () => {
+    const respostas = await Promise.all([
+      request(app)
+        .put('/contas/pix')
+        .set('Cookie', cookieMorador)
+        .send({ nomeRecebedor: 'Alguém', chavePix: 'chave' }),
+      request(app)
+        .put('/contas/pix')
+        .set('Cookie', cookieAdmin)
+        .send({ nomeRecebedor: '', chavePix: '' }),
+    ]);
+    expect(respostas.map((r) => r.status)).toEqual([403, 400]);
+  });
+});
+
+describe('acerto da conta do mês', () => {
+  function acertar(moradorId: string, acertado: boolean, cookie = cookieAdmin) {
+    return request(app).put(`${MES}/acertos/${moradorId}`).set('Cookie', cookie).send({ acertado });
+  }
+
+  it('admin marca e desmarca quem já acertou, mesmo com o mês fechado', async () => {
+    await lancar('LUZ', { valor: 1000, participantes: [{ moradorId: morador.id }] });
+    await request(app).post(`${MES}/fechar`).set('Cookie', cookieAdmin);
+
+    const marcar = await acertar(morador.id, true);
+    expect(marcar.status).toBe(200);
+    expect(marcar.body.acertados).toEqual([morador.id]);
+
+    const mes: FechamentoDoMes = (await request(app).get(MES).set('Cookie', cookieMorador)).body;
+    expect(mes.acertados).toEqual([morador.id]);
+
+    const desmarcar = await acertar(morador.id, false);
+    expect(desmarcar.body.acertados).toEqual([]);
+  });
+
+  it('marcar duas vezes não duplica', async () => {
+    await lancar('LUZ', { valor: 1000, participantes: [{ moradorId: morador.id }] });
+    await acertar(morador.id, true);
+    const res = await acertar(morador.id, true);
+    expect(res.body.acertados).toEqual([morador.id]);
+  });
+
+  it('só o admin marca, e só em mês com contas', async () => {
+    expect((await acertar(morador.id, true)).status).toBe(404);
+    await lancar('LUZ', { valor: 1000, participantes: [{ moradorId: morador.id }] });
+    expect((await acertar(morador.id, true, cookieMorador)).status).toBe(403);
+    expect((await acertar('nao-existe', true)).status).toBe(404);
+  });
+});
