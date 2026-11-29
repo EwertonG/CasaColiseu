@@ -1,11 +1,16 @@
 import { Router } from 'express';
 import { contaFixaSchema, mesSchema, tipoContaFixaSchema } from '@casacoliseu/shared';
 import { requireAdmin, requireAuth } from '../../middlewares/auth';
-import { salvarContaFixa } from './contas.service';
+import { obterMes, salvarContaFixa } from './contas.service';
 
 export const contasRoutes = Router();
 
 contasRoutes.use(requireAuth);
+
+contasRoutes.get('/:ano/:mes', async (req, res) => {
+  const { ano, mes } = mesSchema.parse(req.params);
+  res.json(await obterMes(ano, mes));
+});
 
 contasRoutes.put('/:ano/:mes/fixas/:tipo', requireAdmin, async (req, res) => {
   const { ano, mes } = mesSchema.parse(req.params);
