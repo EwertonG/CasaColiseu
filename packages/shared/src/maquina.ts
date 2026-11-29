@@ -84,3 +84,31 @@ export type EscalaSemana = {
   fim: string;
   dias: DiaEscala[];
 };
+
+export const STATUS_TROCA = ['PENDENTE', 'ACEITO', 'RECUSADO', 'CANCELADO'] as const;
+export type StatusTroca = (typeof STATUS_TROCA)[number];
+
+export const criarPedidoTrocaSchema = z.object({
+  meuDia: dataMaquinaSchema,
+  comMoradorId: z
+    .string({ error: 'Escolha com quem trocar.' })
+    .trim()
+    .min(1, 'Escolha com quem trocar.'),
+  diaDele: dataMaquinaSchema,
+});
+
+export type CriarPedidoTrocaInput = z.input<typeof criarPedidoTrocaSchema>;
+
+export type PedidoTroca = {
+  id: string;
+  diaSolicitante: string;
+  diaDestinatario: string;
+  status: StatusTroca;
+  solicitante: MoradorEscala;
+  destinatario: MoradorEscala;
+};
+
+export type ListaPedidosTroca = {
+  recebidos: PedidoTroca[];
+  enviados: PedidoTroca[];
+};

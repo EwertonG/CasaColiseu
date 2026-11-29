@@ -12,18 +12,27 @@ enum Perfil {
   MORADOR
 }
 
+enum StatusTroca {
+  PENDENTE
+  ACEITO
+  RECUSADO
+  CANCELADO
+}
+
 model User {
-  id           String         @id @default(cuid())
-  nome         String
-  usuario      String         @unique
-  email        String?        @unique
-  senhaHash    String         @map("senha_hash")
-  perfil       Perfil         @default(MORADOR)
-  ativo        Boolean        @default(true)
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
-  escalaPadrao EscalaPadrao[]
-  diasMaquina  DiaMaquina[]
+  id              String         @id @default(cuid())
+  nome            String
+  usuario         String         @unique
+  email           String?        @unique
+  senhaHash       String         @map("senha_hash")
+  perfil          Perfil         @default(MORADOR)
+  ativo           Boolean        @default(true)
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  escalaPadrao    EscalaPadrao[]
+  diasMaquina     DiaMaquina[]
+  trocasEnviadas  PedidoTroca[]  @relation("TrocasEnviadas")
+  trocasRecebidas PedidoTroca[]  @relation("TrocasRecebidas")
 
   @@map("usuarios")
 }
@@ -46,4 +55,19 @@ model DiaMaquina {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("dias_maquina")
+}
+
+model PedidoTroca {
+  id              String      @id @default(cuid())
+  solicitanteId   String      @map("solicitante_id")
+  solicitante     User        @relation("TrocasEnviadas", fields: [solicitanteId], references: [id], onDelete: Cascade)
+  destinatarioId  String      @map("destinatario_id")
+  destinatario    User        @relation("TrocasRecebidas", fields: [destinatarioId], references: [id], onDelete: Cascade)
+  diaSolicitante  DateTime    @db.Date @map("dia_solicitante")
+  diaDestinatario DateTime    @db.Date @map("dia_destinatario")
+  status          StatusTroca @default(PENDENTE)
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@map("pedidos_troca")
 }

@@ -1,12 +1,19 @@
 import { Router } from 'express';
 import {
+  criarPedidoTrocaSchema,
   dataMaquinaSchema,
   definirMoradoresDiaSchema,
   diaSemanaParamSchema,
   semanaQuerySchema,
 } from '@casacoliseu/shared';
-import { requireAdmin, requireAuth } from '../../middlewares/auth';
-import { definirEscalaPadrao, definirMoradoresDoDia, gerarEscalaSemana } from './maquina.service';
+import { requireAdmin, requireAuth, usuarioLogado } from '../../middlewares/auth';
+import {
+  criarPedidoTroca,
+  definirEscalaPadrao,
+  definirMoradoresDoDia,
+  gerarEscalaSemana,
+  listarPedidosTroca,
+} from './maquina.service';
 
 export const maquinaRoutes = Router();
 
@@ -27,4 +34,14 @@ maquinaRoutes.put('/padrao/:diaSemana', requireAdmin, async (req, res) => {
   const diaSemana = diaSemanaParamSchema.parse(req.params.diaSemana);
   const { moradorIds } = definirMoradoresDiaSchema.parse(req.body);
   res.json({ padrao: await definirEscalaPadrao(diaSemana, moradorIds) });
+});
+
+maquinaRoutes.get('/trocas', async (req, res) => {
+  res.json(await listarPedidosTroca(usuarioLogado(req).id));
+});
+
+maquinaRoutes.post('/trocas', async (req, res) => {
+  const dados = criarPedidoTrocaSchema.parse(req.body);
+  const pedido = await criarPedidoTroca(dados, usuarioLogado(req));
+  res.status(201).json({ pedido });
 });

@@ -3,12 +3,19 @@ import {
   hojeSaoPaulo,
   segundaDaSemana,
   somarDias,
+  type criarPedidoTrocaSchema,
   type DiaEscala,
   type DiaPadrao,
   type EscalaSemana,
+  type ListaPedidosTroca,
+  type PedidoTroca,
 } from '@casacoliseu/shared';
+import type { z } from 'zod';
+import type { User } from '../../generated/prisma/client';
 import { HttpError } from '../../lib/http-error';
 import { prisma } from '../../lib/prisma';
+
+type NovoPedidoTroca = z.output<typeof criarPedidoTrocaSchema>;
 
 export function paraDateBanco(dataIso: string): Date {
   return new Date(`${dataIso}T00:00:00.000Z`);
@@ -150,4 +157,141 @@ export async function definirEscalaPadrao(
     diaSemana,
     moradores: registro.moradores,
   };
+}
+
+const includePedidoTroca = {
+  solicitante: { select: { id: true, nome: true } },
+  destinatario: { select: { id: true, nome: true } },
+} as const;
+
+function paraPedidoTroca(registro: {
+  id: string;
+  diaSolicitante: Date;
+  diaDestinatario: Date;
+  status: PedidoTroca['status'];
+  solicitante: { id: string; nome: string };
+  destinatario: { id: string; nome: string };
+}): PedidoTroca {
+  return {
+    id: registro.id,
+    diaSolicitante: paraDataIso(registro.diaSolicitante),
+    diaDestinatario: paraDataIso(registro.diaDestinatario),
+    status: registro.status,
+    solicitante: registro.solicitante,
+    destinatario: registro.destinatario,
+  };
+}
+
+export async function listarPedidosTroca(usuarioId: string): Promise<ListaPedidosTroca> {
+  const registros = await prisma.pedidoTroca.findMany({
+    where: {
+      status: 'PENDENTE',
+      solicitante: { ativo: true },
+      destinatario: { ativo: true },
+      OR: [{ destinatarioId: usuarioId }, { solicitanteId: usuarioId }],
+    },
+    orderBy: { createdAt: 'desc' },
+    include: includePedidoTroca,
+  });
+
+  const recebidos: PedidoTroca[] = [];
+  const enviados: PedidoTroca[] = [];
+
+  for (const r of registros) {
+    if (r.destinatarioId === usuarioId) recebidos.push(paraPedidoTroca(r));
+    if (r.solicitanteId === usuarioId) enviados.push(paraPedidoTroca(r));
+  }
+
+  return { recebidos, enviados };
+}
+
+export async function criarPedidoTroca(
+  dados: NovoPedidoTroca,
+  solicitante: User,
+): Promise<PedidoTroca> {
+  if (dados.comMoradorId === solicitante.id) {
+    throw new HttpError(400, 'Você não pode pedir troca consigo mesmo.');
+  }
+  if (dados.meuDia === dados.diaDele) {
+    throw new HttpError(400, 'Escolha dias diferentes para a troca.');
+  }
+
+  const hoje = hojeSaoPaulo();
+  if (dados.meuDia < hoje || dados.diaDele < hoje) {
+    throw new HttpError(400, 'Os dias da troca precisam ser hoje ou no futuro.');
+  }
+
+  const destinatario = await prisma.user.findUnique({ where: { id: dados.comMoradorId } });
+  if (!destinatario || !destinatario.ativo) {
+    throw new HttpError(400, 'Morador inválido ou inativo.');
+  }
+
+  await garantirDiaMaquina(dados.meuDia);
+  await garantirDiaMaquina(dados.diaDele);
+
+  const dataMeuDia = paraDateBanco(dados.meuDia);
+  const dataDiaDele = paraDateBanco(dados.diaDele);
+
+  const [meuDiaReg, diaDeleReg] = await Promise.all([
+    prisma.diaMaquina.findUniqueOrThrow({
+      where: { data: dataMeuDia },
+      include: { moradores: selecaoMoradoresAtivos },
+    }),
+    prisma.diaMaquina.findUniqueOrThrow({
+      where: { data: dataDiaDele },
+      include: { moradores: selecaoMoradoresAtivos },
+    }),
+  ]);
+
+  const idsMeuDia = meuDiaReg.moradores.map((m) => m.id);
+  const idsDiaDele = diaDeleReg.moradores.map((m) => m.id);
+
+  if (!idsMeuDia.includes(solicitante.id)) {
+    throw new HttpError(400, 'Você não está escalado no dia informado.');
+  }
+  if (!idsDiaDele.includes(dados.comMoradorId)) {
+    throw new HttpError(400, 'Esse morador não está escalado no dia pedido.');
+  }
+  if (idsMeuDia.includes(dados.comMoradorId)) {
+    throw new HttpError(400, 'Esse morador já está escalado no seu dia.');
+  }
+  if (idsDiaDele.includes(solicitante.id)) {
+    throw new HttpError(400, 'Você já está escalado no dia pedido.');
+  }
+
+  const duplicado = await prisma.pedidoTroca.findFirst({
+    where: {
+      status: 'PENDENTE',
+      OR: [
+        {
+          solicitanteId: solicitante.id,
+          destinatarioId: dados.comMoradorId,
+          diaSolicitante: dataMeuDia,
+          diaDestinatario: dataDiaDele,
+        },
+        {
+          solicitanteId: dados.comMoradorId,
+          destinatarioId: solicitante.id,
+          diaSolicitante: dataDiaDele,
+          diaDestinatario: dataMeuDia,
+        },
+      ],
+    },
+  });
+
+  if (duplicado) {
+    throw new HttpError(409, 'Já existe um pedido de troca pendente para esses dias.');
+  }
+
+  const criado = await prisma.pedidoTroca.create({
+    data: {
+      solicitanteId: solicitante.id,
+      destinatarioId: dados.comMoradorId,
+      diaSolicitante: dataMeuDia,
+      diaDestinatario: dataDiaDele,
+    },
+    include: includePedidoTroca,
+  });
+
+  return paraPedidoTroca(criado);
 }
