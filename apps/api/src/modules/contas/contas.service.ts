@@ -9,7 +9,7 @@ import {
 import type { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/http-error';
-import type { Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 
 type DadosContaFixa = z.output<typeof contaFixaSchema>;
 
@@ -137,5 +137,35 @@ export async function salvarContaFixa(
     });
   });
 
+  return obterMes(ano, mes);
+}
+
+export async function fecharMes(ano: number, mes: number) {
+  const fechamento = await prisma.fechamento.findUnique({ where: { ano_mes: { ano, mes } } });
+  if (!fechamento) throw new HttpError(404, 'Este mês ainda não tem contas lançadas.');
+  if (fechamento.status === 'FECHADO') throw new HttpError(409, 'Este mês já está fechado.');
+
+  const fechadoEm = new Date();
+  const foto = {
+    ...(await obterMes(ano, mes)),
+    status: 'FECHADO',
+    fechadoEm: fechadoEm.toISOString(),
+  };
+  await prisma.fechamento.update({
+    where: { id: fechamento.id },
+    data: { status: 'FECHADO', fechadoEm, resultado: foto as unknown as Prisma.InputJsonValue },
+  });
+  return obterMes(ano, mes);
+}
+
+export async function reabrirMes(ano: number, mes: number) {
+  const fechamento = await prisma.fechamento.findUnique({ where: { ano_mes: { ano, mes } } });
+  if (!fechamento || fechamento.status !== 'FECHADO') {
+    throw new HttpError(409, 'Este mês não está fechado.');
+  }
+  await prisma.fechamento.update({
+    where: { id: fechamento.id },
+    data: { status: 'ABERTO', fechadoEm: null, resultado: Prisma.DbNull },
+  });
   return obterMes(ano, mes);
 }
