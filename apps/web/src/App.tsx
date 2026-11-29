@@ -5,6 +5,7 @@ import { RequireAdmin, RequireAuth } from './modules/auth/RotasProtegidas';
 import { InicioPage } from './modules/inicio/InicioPage';
 import { MoradoresPage } from './modules/moradores/MoradoresPage';
 import { ContasPage } from './modules/contas/ContasPage';
+import { FechamentoPage } from './modules/contas/FechamentoPage';
 import { EmBreve } from './pages/EmBreve';
 import { AppLayout } from './components/layout/AppLayout';
 
@@ -22,6 +23,7 @@ const rotas: RouteObject[] = [
         children: [
           { path: '/inicio', element: <InicioPage /> },
           { path: '/contas', element: <ContasPage /> },
+          { path: '/contas/:ano/:mes', element: <FechamentoPage /> },
           { path: '/maquina', element: <EmBreve titulo="Máquina de lavar" /> },
           { path: '/tarefas', element: <EmBreve titulo="Tarefas" /> },
           { path: '/compras', element: <EmBreve titulo="Compras da casa" /> },
