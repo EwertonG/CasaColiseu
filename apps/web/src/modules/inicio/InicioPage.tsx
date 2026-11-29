@@ -1,6 +1,7 @@
 import { hojeSaoPaulo, segundaDaSemana } from '@casacoliseu/shared';
 import { mesAtual } from '../../lib/meses';
 import { useSessao } from '../auth/useSessao';
+import { CardSaldo } from '../contas/CardSaldo';
 import { useMes, useNotinhas } from '../contas/api';
 import { useEscalaSemana, usePedidosTroca } from '../maquina/api';
 import { useTarefasDaSemana } from '../tarefas/api';
@@ -70,6 +71,7 @@ export function InicioPage() {
           erro={erroPendencias}
           aoTentarDeNovo={tentarDeNovo}
         />
+        <CardSaldo mes={mes} />
       </div>
 
       <CardEscala
