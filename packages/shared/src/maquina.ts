@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export const FUSO_CASA = 'America/Sao_Paulo';
 
 export function hojeSaoPaulo(agora = new Date()): string {
@@ -34,6 +36,15 @@ export function diaSemanaDe(data: string): number {
 export function segundaDaSemana(data: string): string {
   return somarDias(data, 1 - diaSemanaDe(data));
 }
+
+export const dataMaquinaSchema = z
+  .string({ error: 'Informe a data.' })
+  .trim()
+  .refine(dataIsoValida, 'Data inválida. Use o formato AAAA-MM-DD.');
+
+export const semanaQuerySchema = z.object({
+  inicio: dataMaquinaSchema.optional(),
+});
 
 export type MoradorEscala = {
   id: string;

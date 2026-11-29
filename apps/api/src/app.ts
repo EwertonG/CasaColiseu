@@ -5,6 +5,7 @@ import { APP_NAME } from '@casacoliseu/shared';
 import { env } from './env';
 import { prisma } from './lib/prisma';
 import { authRoutes } from './modules/auth/auth.routes';
+import { maquinaRoutes } from './modules/maquina/maquina.routes';
 import { moradoresRoutes } from './modules/moradores/moradores.routes';
 import { rotaNaoEncontrada, tratarErros } from './middlewares/erros';
 
@@ -26,6 +27,7 @@ export function createApp() {
   });
 
   app.use('/auth', authRoutes);
+  app.use('/maquina', maquinaRoutes);
   app.use('/moradores', moradoresRoutes);
 
   app.use(rotaNaoEncontrada);
