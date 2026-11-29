@@ -4,8 +4,10 @@ import {
   segundaDaSemana,
   somarDias,
   type DiaEscala,
+  type DiaPadrao,
   type EscalaSemana,
 } from '@casacoliseu/shared';
+import { HttpError } from '../../lib/http-error';
 import { prisma } from '../../lib/prisma';
 
 export function paraDateBanco(dataIso: string): Date {
@@ -94,5 +96,58 @@ export async function gerarEscalaSemana(inicio?: string): Promise<EscalaSemana> 
     inicio: segunda,
     fim: datas[6],
     dias,
+  };
+}
+
+async function validarMoradoresAtivos(moradorIds: string[]) {
+  if (moradorIds.length === 0) return;
+  const encontrados = await prisma.user.findMany({
+    where: { id: { in: moradorIds }, ativo: true },
+    select: { id: true },
+  });
+  if (encontrados.length !== moradorIds.length) {
+    throw new HttpError(400, 'Escolha apenas moradores ativos.');
+  }
+}
+
+export async function definirMoradoresDoDia(
+  dataIso: string,
+  moradorIds: string[],
+): Promise<DiaEscala> {
+  await validarMoradoresAtivos(moradorIds);
+  const dataBanco = paraDateBanco(dataIso);
+  const conexoes = moradorIds.map((id) => ({ id }));
+
+  const registro = await prisma.diaMaquina.upsert({
+    where: { data: dataBanco },
+    update: { moradores: { set: conexoes } },
+    create: { data: dataBanco, moradores: { connect: conexoes } },
+    include: { moradores: selecaoMoradoresAtivos },
+  });
+
+  return {
+    data: dataIso,
+    diaSemana: diaSemanaDe(dataIso),
+    moradores: registro.moradores,
+  };
+}
+
+export async function definirEscalaPadrao(
+  diaSemana: number,
+  moradorIds: string[],
+): Promise<DiaPadrao> {
+  await validarMoradoresAtivos(moradorIds);
+  const conexoes = moradorIds.map((id) => ({ id }));
+
+  const registro = await prisma.escalaPadrao.upsert({
+    where: { diaSemana },
+    update: { moradores: { set: conexoes } },
+    create: { diaSemana, moradores: { connect: conexoes } },
+    include: { moradores: selecaoMoradoresAtivos },
+  });
+
+  return {
+    diaSemana,
+    moradores: registro.moradores,
   };
 }

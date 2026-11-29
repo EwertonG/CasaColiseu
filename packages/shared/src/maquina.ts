@@ -46,6 +46,23 @@ export const semanaQuerySchema = z.object({
   inicio: dataMaquinaSchema.optional(),
 });
 
+export const diaSemanaParamSchema = z.coerce
+  .number({ error: 'Dia da semana inválido.' })
+  .int('Dia da semana inválido.')
+  .min(1, 'O dia da semana vai de 1 a 7.')
+  .max(7, 'O dia da semana vai de 1 a 7.');
+
+export const definirMoradoresDiaSchema = z.object({
+  moradorIds: z
+    .array(z.string({ error: 'Informe os moradores.' }).trim().min(1, 'Morador inválido.'), {
+      error: 'Informe a lista de moradores.',
+    })
+    .max(2, 'Escolha no máximo 2 moradores.')
+    .refine((ids) => new Set(ids).size === ids.length, 'Não repita o mesmo morador.'),
+});
+
+export type DefinirMoradoresDiaInput = z.input<typeof definirMoradoresDiaSchema>;
+
 export type MoradorEscala = {
   id: string;
   nome: string;
@@ -53,6 +70,11 @@ export type MoradorEscala = {
 
 export type DiaEscala = {
   data: string;
+  diaSemana: number;
+  moradores: MoradorEscala[];
+};
+
+export type DiaPadrao = {
   diaSemana: number;
   moradores: MoradorEscala[];
 };
