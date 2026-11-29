@@ -4,6 +4,7 @@ import { LoginPage } from './modules/auth/LoginPage';
 import { RequireAdmin, RequireAuth } from './modules/auth/RotasProtegidas';
 import { InicioPage } from './modules/inicio/InicioPage';
 import { MoradoresPage } from './modules/moradores/MoradoresPage';
+import { TarefasPage } from './modules/tarefas/TarefasPage';
 import { EmBreve } from './pages/EmBreve';
 import { AppLayout } from './components/layout/AppLayout';
 
@@ -22,7 +23,7 @@ const rotas: RouteObject[] = [
           { path: '/inicio', element: <InicioPage /> },
           { path: '/contas', element: <EmBreve titulo="Contas da casa" /> },
           { path: '/maquina', element: <EmBreve titulo="Máquina de lavar" /> },
-          { path: '/tarefas', element: <EmBreve titulo="Tarefas" /> },
+          { path: '/tarefas', element: <TarefasPage /> },
           { path: '/compras', element: <EmBreve titulo="Compras da casa" /> },
           { path: '/documentos', element: <EmBreve titulo="Documentos" /> },
           {
