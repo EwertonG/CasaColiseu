@@ -1,19 +1,21 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ChevronLeft } from 'lucide-react';
 import {
   NOMES_CONTA_FIXA,
+  type ContaFixaDoMes,
   type FechamentoDoMes,
   type ResultadoMorador,
   type ResultadoNotinha,
 } from '@casacoliseu/shared';
-import { Badge, Button, Card, CardHeader, IconButton } from '../../components/ui';
+import { Badge, Button, Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { reais } from '../../lib/dinheiro';
 import { iconesAcao } from '../../lib/icones';
 import { mesAtual, mesPorExtenso, somarMeses, type AnoMes } from '../../lib/meses';
 import { useSessao } from '../auth/useSessao';
-import { useMarcarAcerto, useMes } from './api';
+import { useFecharOuReabrir, useMarcarAcerto, useMes } from './api';
+import { FormContaFixa } from './FormContaFixa';
 import { CardPix } from './Pix';
 
 function lerMes(params: { ano?: string; mes?: string }): AnoMes {
@@ -53,7 +55,12 @@ export function FechamentoPage() {
             Aluguel, contas da casa e gastos divididos entre os moradores.
           </p>
         </div>
-        <NavegarMes periodo={periodo} aoMudar={irPara} />
+        <div className="flex flex-wrap items-center gap-2">
+          {ehAdmin && data && data.status !== 'NAO_INICIADO' && (
+            <AcaoMes periodo={periodo} fechado={data.status === 'FECHADO'} />
+          )}
+          <NavegarMes periodo={periodo} aoMudar={irPara} />
+        </div>
       </header>
 
       {isPending && <p className="text-texto-suave">Carregando a conta do mês...</p>}
@@ -93,7 +100,11 @@ export function FechamentoPage() {
           </Card>
 
           <div className="grid items-start gap-4 lg:grid-cols-[1fr_1fr]">
-            <ContasFixas data={data} />
+            <ContasFixas
+              data={data}
+              periodo={periodo}
+              podeEditar={ehAdmin && data.status !== 'FECHADO'}
+            />
             <Resumo data={data} />
           </div>
 
@@ -222,7 +233,11 @@ function Situacao({ morador, acertado, periodo, podeMarcar, nome }: SituacaoProp
   );
 }
 
-function ContasFixas({ data }: { data: FechamentoDoMes }) {
+type ContasFixasProps = { data: FechamentoDoMes; periodo: AnoMes; podeEditar: boolean };
+
+function ContasFixas({ data, periodo, podeEditar }: ContasFixasProps) {
+  const [editando, setEditando] = useState<ContaFixaDoMes | null>(null);
+  const { editar: Editar } = iconesAcao;
   return (
     <Card>
       <CardHeader titulo="Contas fixas" lateral={reais(data.resultado.totais.contasFixas)} />
@@ -237,13 +252,83 @@ function ContasFixas({ data }: { data: FechamentoDoMes }) {
                   : 'Ainda não lançada'}
               </p>
             </div>
-            <span className={cn(!conta.lancada && 'text-texto-suave')}>
-              {conta.lancada ? reais(conta.valor) : '—'}
+            <span className="flex items-center gap-3">
+              <span className={cn(!conta.lancada && 'text-texto-suave')}>
+                {conta.lancada ? reais(conta.valor) : '—'}
+              </span>
+              {podeEditar && (
+                <IconButton
+                  rotulo={`${conta.lancada ? 'Editar' : 'Lançar'} ${NOMES_CONTA_FIXA[conta.tipo]}`}
+                  onClick={() => setEditando(conta)}
+                >
+                  <Editar />
+                </IconButton>
+              )}
             </span>
           </li>
         ))}
       </ul>
+
+      <Modal
+        aberto={editando !== null}
+        aoFechar={() => setEditando(null)}
+        titulo={editando ? NOMES_CONTA_FIXA[editando.tipo] : ''}
+      >
+        {editando && (
+          <FormContaFixa
+            key={editando.tipo}
+            periodo={periodo}
+            conta={editando}
+            aoConcluir={() => setEditando(null)}
+          />
+        )}
+      </Modal>
     </Card>
+  );
+}
+
+function AcaoMes({ periodo, fechado }: { periodo: AnoMes; fechado: boolean }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const acao = useFecharOuReabrir(periodo);
+  return (
+    <>
+      <Button
+        variante={fechado ? 'secundario' : 'primario'}
+        tamanho="sm"
+        onClick={() => setConfirmando(true)}
+      >
+        {fechado ? 'Reabrir mês' : 'Fechar mês'}
+      </Button>
+      <Modal
+        aberto={confirmando}
+        aoFechar={() => setConfirmando(false)}
+        titulo={fechado ? 'Reabrir o mês?' : 'Fechar o mês?'}
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-[15px]">
+            {fechado
+              ? 'Os valores voltam a ser calculados na hora e o administrador pode alterar as contas e os gastos deste mês.'
+              : 'Os valores de cada morador ficam travados. Gastos aprovados depois entram no mês seguinte. Você pode reabrir se precisar corrigir algo.'}
+          </p>
+          {acao.error && <p className="text-sm text-perigo">{acao.error.message}</p>}
+          <div className="flex justify-end gap-3">
+            <Button variante="secundario" onClick={() => setConfirmando(false)}>
+              Voltar
+            </Button>
+            <Button
+              disabled={acao.isPending}
+              onClick={() =>
+                acao.mutate(fechado ? 'reabrir' : 'fechar', {
+                  onSuccess: () => setConfirmando(false),
+                })
+              }
+            >
+              {fechado ? 'Reabrir mês' : 'Fechar mês'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }
 
