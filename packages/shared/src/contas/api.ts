@@ -46,3 +46,58 @@ export type FechamentoDoMes = {
   contasFixas: ContaFixaDoMes[];
   resultado: ResultadoFechamento;
 };
+
+const dataIso = z
+  .string({ error: 'Informe a data.' })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.')
+  .refine((iso) => new Date(`${iso}T00:00:00Z`).toISOString().startsWith(iso), 'Data inválida.');
+
+export const STATUS_NOTINHA = ['AGUARDANDO', 'APROVADA', 'RECUSADA'] as const;
+export type StatusNotinha = (typeof STATUS_NOTINHA)[number];
+
+export const notinhaSchema = z
+  .object({
+    descricao: z
+      .string({ error: 'Descreva o gasto.' })
+      .trim()
+      .min(3, 'Descreva o gasto com pelo menos 3 letras.')
+      .max(80, 'Use no máximo 80 caracteres.'),
+    valor: centavos.min(1, 'Informe o valor do gasto.'),
+    data: dataIso,
+    pagadorId: z.string().min(1).nullish(),
+    pagaPelaCaixinha: z.boolean().default(false),
+    participantes: z
+      .array(
+        z.object({
+          moradorId: z.string().min(1),
+          cotas: z.number().int().min(1, 'Cota mínima: 1.').max(5, 'Cota máxima: 5.'),
+        }),
+      )
+      .max(50),
+    convidados: z.number().int().min(0).max(50, 'No máximo 50 convidados.').default(0),
+    observacaoConvidados: z.string().trim().max(300, 'Use no máximo 300 caracteres.').nullish(),
+    parcelas: z.number().int().min(1).max(24, 'No máximo 24 parcelas.').default(1),
+  })
+  .refine((n) => n.pagaPelaCaixinha || n.participantes.length > 0 || n.convidados > 0, {
+    message: 'Escolha quem participa da divisão.',
+    path: ['participantes'],
+  });
+
+export type NotinhaInput = z.input<typeof notinhaSchema>;
+
+export type Notinha = {
+  id: string;
+  descricao: string;
+  valor: number;
+  data: string;
+  pagaPelaCaixinha: boolean;
+  pagador: { id: string; nome: string } | null;
+  enviadaPor: { id: string; nome: string };
+  participantes: { moradorId: string; nome: string; cotas: number }[];
+  convidados: number;
+  observacaoConvidados: string | null;
+  parcelas: number;
+  status: StatusNotinha;
+  criadaEm: string;
+  lancamentos: { numero: number; ano: number; mes: number; valor: number }[];
+};

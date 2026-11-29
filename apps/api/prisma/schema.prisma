@@ -23,7 +23,10 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  participacoesContas ParticipacaoConta[]
+  participacoesContas  ParticipacaoConta[]
+  notinhasPagas        Notinha[]             @relation("NotinhasPagas")
+  notinhasEnviadas     Notinha[]             @relation("NotinhasEnviadas")
+  participacoesNotinha ParticipacaoNotinha[]
 
   @@map("usuarios")
 }
@@ -51,7 +54,8 @@ model Fechamento {
   createdAt DateTime         @default(now()) @map("created_at")
   updatedAt DateTime         @updatedAt @map("updated_at")
 
-  contas ContaFixa[]
+  contas   ContaFixa[]
+  parcelas ParcelaNotinha[]
 
   @@unique([ano, mes])
   @@map("fechamentos")
@@ -79,4 +83,59 @@ model ParticipacaoConta {
 
   @@id([contaId, moradorId])
   @@map("participacoes_contas")
+}
+
+enum StatusNotinha {
+  AGUARDANDO
+  APROVADA
+  RECUSADA
+}
+
+model Notinha {
+  id                   String        @id @default(cuid())
+  descricao            String
+  valor                Int
+  data                 DateTime      @db.Date
+  pagaPelaCaixinha     Boolean       @default(false) @map("paga_pela_caixinha")
+  pagadorId            String?       @map("pagador_id")
+  pagador              User?         @relation("NotinhasPagas", fields: [pagadorId], references: [id], onDelete: Cascade)
+  enviadaPorId         String        @map("enviada_por_id")
+  enviadaPor           User          @relation("NotinhasEnviadas", fields: [enviadaPorId], references: [id], onDelete: Cascade)
+  convidados           Int           @default(0)
+  observacaoConvidados String?       @map("observacao_convidados")
+  parcelas             Int           @default(1)
+  status               StatusNotinha @default(AGUARDANDO)
+  decididaEm           DateTime?     @map("decidida_em")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  participantes ParticipacaoNotinha[]
+  lancamentos   ParcelaNotinha[]
+
+  @@index([status])
+  @@map("notinhas")
+}
+
+model ParticipacaoNotinha {
+  notinhaId String  @map("notinha_id")
+  notinha   Notinha @relation(fields: [notinhaId], references: [id], onDelete: Cascade)
+  moradorId String  @map("morador_id")
+  morador   User    @relation(fields: [moradorId], references: [id], onDelete: Cascade)
+  cotas     Int     @default(1)
+
+  @@id([notinhaId, moradorId])
+  @@map("participacoes_notinhas")
+}
+
+model ParcelaNotinha {
+  id           String     @id @default(cuid())
+  notinhaId    String     @map("notinha_id")
+  notinha      Notinha    @relation(fields: [notinhaId], references: [id], onDelete: Cascade)
+  numero       Int
+  fechamentoId String     @map("fechamento_id")
+  fechamento   Fechamento @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+  valor        Int
+
+  @@unique([notinhaId, numero])
+  @@map("parcelas_notinhas")
 }
