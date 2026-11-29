@@ -1,4 +1,9 @@
-import type { Notinha, notinhaSchema, StatusNotinha } from '@casacoliseu/shared';
+import {
+  dividirEmCotas,
+  type Notinha,
+  type notinhaSchema,
+  type StatusNotinha,
+} from '@casacoliseu/shared';
 import type { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/http-error';
@@ -146,6 +151,7 @@ export async function editarNotinhaPendente(
   }
 
   const final = quem.perfil === 'ADMIN' ? dados : comoMorador(dados, quem);
+  if (quem.perfil === 'ADMIN') await garantirPagador(final);
   await garantirMoradoresAtivos(final.participantes.map((p) => p.moradorId));
   await substituirDados(id, final);
   return paraNotinha(await buscarNotinha(id));
@@ -157,5 +163,124 @@ export async function cancelarNotinhaPendente(id: string, quem: User) {
   if (notinha.status === 'APROVADA') {
     throw new HttpError(409, 'Este gasto já foi aprovado.');
   }
+  await prisma.notinha.delete({ where: { id } });
+}
+
+type Transacao = Prisma.TransactionClient;
+
+async function fechamentosParaParcelas(tx: Transacao, data: Date, quantidade: number) {
+  let ano = data.getUTCFullYear();
+  let mes = data.getUTCMonth() + 1;
+  const meses = [];
+  while (meses.length < quantidade) {
+    const fechamento = await tx.fechamento.upsert({
+      where: { ano_mes: { ano, mes } },
+      create: { ano, mes },
+      update: {},
+    });
+    if (fechamento.status !== 'FECHADO') meses.push(fechamento);
+    mes += 1;
+    if (mes > 12) {
+      mes = 1;
+      ano += 1;
+    }
+  }
+  return meses;
+}
+
+async function lancarParcelas(tx: Transacao, notinhaId: string) {
+  const notinha = await tx.notinha.findUniqueOrThrow({ where: { id: notinhaId } });
+  const valores = dividirEmCotas(notinha.valor, Array(notinha.parcelas).fill(1));
+  const meses = await fechamentosParaParcelas(tx, notinha.data, notinha.parcelas);
+  await tx.parcelaNotinha.createMany({
+    data: meses.map((fechamento, i) => ({
+      notinhaId,
+      numero: i + 1,
+      fechamentoId: fechamento.id,
+      valor: valores[i],
+    })),
+  });
+}
+
+async function garantirMesesAbertos(notinhaId: string) {
+  const fechados = await prisma.parcelaNotinha.count({
+    where: { notinhaId, fechamento: { status: 'FECHADO' } },
+  });
+  if (fechados > 0) {
+    throw new HttpError(409, 'Este gasto já entrou em um mês fechado. Reabra o mês para alterar.');
+  }
+}
+
+async function garantirPagador(dados: DadosNotinha) {
+  if (dados.pagaPelaCaixinha) return;
+  if (!dados.pagadorId) throw new HttpError(400, 'Informe quem pagou o gasto.');
+  await garantirMoradoresAtivos([dados.pagadorId]);
+}
+
+export async function lancarNotinhaDireto(dados: DadosNotinha, admin: User): Promise<Notinha> {
+  await garantirPagador(dados);
+  await garantirMoradoresAtivos(dados.participantes.map((p) => p.moradorId));
+
+  const id = await prisma.$transaction(async (tx) => {
+    const notinha = await tx.notinha.create({
+      data: {
+        ...dadosParaBanco(dados),
+        enviadaPorId: admin.id,
+        status: 'APROVADA',
+        decididaEm: new Date(),
+        participantes: { create: dados.participantes },
+      },
+    });
+    await lancarParcelas(tx, notinha.id);
+    return notinha.id;
+  });
+  return paraNotinha(await buscarNotinha(id));
+}
+
+export async function aprovarNotinha(id: string): Promise<Notinha> {
+  const notinha = await buscarNotinha(id);
+  if (notinha.status !== 'AGUARDANDO') {
+    throw new HttpError(409, 'Só dá para aprovar gastos que estão aguardando.');
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.notinha.update({
+      where: { id },
+      data: { status: 'APROVADA', decididaEm: new Date() },
+    });
+    await lancarParcelas(tx, id);
+  });
+  return paraNotinha(await buscarNotinha(id));
+}
+
+export async function recusarNotinha(id: string): Promise<Notinha> {
+  const notinha = await buscarNotinha(id);
+  if (notinha.status !== 'AGUARDANDO') {
+    throw new HttpError(409, 'Só dá para recusar gastos que estão aguardando.');
+  }
+  await prisma.notinha.update({
+    where: { id },
+    data: { status: 'RECUSADA', decididaEm: new Date() },
+  });
+  return paraNotinha(await buscarNotinha(id));
+}
+
+export async function editarNotinhaAprovada(id: string, dados: DadosNotinha): Promise<Notinha> {
+  await garantirMesesAbertos(id);
+  await garantirPagador(dados);
+  await garantirMoradoresAtivos(dados.participantes.map((p) => p.moradorId));
+  await prisma.$transaction(async (tx) => {
+    await tx.parcelaNotinha.deleteMany({ where: { notinhaId: id } });
+    await tx.participacaoNotinha.deleteMany({ where: { notinhaId: id } });
+    await tx.notinha.update({
+      where: { id },
+      data: { ...dadosParaBanco(dados), participantes: { create: dados.participantes } },
+    });
+    await lancarParcelas(tx, id);
+  });
+  return paraNotinha(await buscarNotinha(id));
+}
+
+export async function excluirNotinhaAprovada(id: string) {
+  await garantirMesesAbertos(id);
   await prisma.notinha.delete({ where: { id } });
 }
