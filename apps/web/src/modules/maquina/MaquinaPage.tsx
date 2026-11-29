@@ -1,8 +1,8 @@
-import { hojeSaoPaulo, type DiaEscala } from '@casacoliseu/shared';
+import { hojeSaoPaulo, type DiaEscala, type Morador } from '@casacoliseu/shared';
 import { Badge, Button, Card, CardHeader } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useSessao } from '../auth/useSessao';
-import { useEscalaSemana } from './api';
+import { useAlterarDiaMaquina, useEscalaSemana, useMoradoresAtivos } from './api';
 
 const rotuloCurto: Record<number, string> = {
   1: 'Seg',
@@ -35,8 +35,10 @@ function listarTextos(itens: string[]) {
 }
 
 export function MaquinaPage() {
-  const { usuario } = useSessao();
+  const { usuario, ehAdmin } = useSessao();
   const { data: escala, isPending, error, refetch } = useEscalaSemana();
+  const { data: moradoresAtivos = [] } = useMoradoresAtivos(ehAdmin);
+  const alterarDia = useAlterarDiaMaquina();
   const hoje = hojeSaoPaulo();
 
   const meusDias =
@@ -61,6 +63,13 @@ export function MaquinaPage() {
         </div>
       </header>
 
+      {ehAdmin && (
+        <div className="rounded-xl border border-amarelo bg-amarelo-claro px-4 py-3 text-sm text-tinta">
+          <strong>Perfil de administrador:</strong> você pode alterar o morador de qualquer dia
+          diretamente, sem esperar pedido de troca.
+        </div>
+      )}
+
       <Card>
         <CardHeader titulo="Escala da semana" lateral="Seu dia em amarelo" />
 
@@ -75,6 +84,12 @@ export function MaquinaPage() {
           </div>
         )}
 
+        {alterarDia.error && (
+          <p role="alert" className="mb-3 rounded-lg bg-perigo-claro px-3 py-2 text-sm text-perigo">
+            {alterarDia.error.message}
+          </p>
+        )}
+
         {escala && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7">
             {escala.dias.map((dia) => (
@@ -83,6 +98,12 @@ export function MaquinaPage() {
                 dia={dia}
                 ehHoje={dia.data === hoje}
                 usuarioId={usuario?.id}
+                ehAdmin={ehAdmin}
+                moradoresAtivos={moradoresAtivos}
+                salvando={alterarDia.isPending && alterarDia.variables?.data === dia.data}
+                aoAlterarMoradores={(moradorIds) =>
+                  alterarDia.mutate({ data: dia.data, moradorIds })
+                }
               />
             ))}
           </div>
@@ -96,11 +117,39 @@ type CardDiaProps = {
   dia: DiaEscala;
   ehHoje: boolean;
   usuarioId?: string;
+  ehAdmin: boolean;
+  moradoresAtivos: Morador[];
+  salvando: boolean;
+  aoAlterarMoradores: (moradorIds: string[]) => void;
 };
 
-function CardDia({ dia, ehHoje, usuarioId }: CardDiaProps) {
+function CardDia({
+  dia,
+  ehHoje,
+  usuarioId,
+  ehAdmin,
+  moradoresAtivos,
+  salvando,
+  aoAlterarMoradores,
+}: CardDiaProps) {
   const ehSeuDia = Boolean(usuarioId && dia.moradores.some((m) => m.id === usuarioId));
   const nomes = dia.moradores.map((m) => (m.id === usuarioId ? `${m.nome} (você)` : m.nome));
+  const primeiroId = dia.moradores[0]?.id ?? '';
+  const segundoId = dia.moradores[1]?.id ?? '';
+
+  const mudarPrimeiro = (novoId: string) => {
+    if (!novoId) {
+      aoAlterarMoradores(segundoId ? [segundoId] : []);
+      return;
+    }
+    const ids = segundoId && segundoId !== novoId ? [novoId, segundoId] : [novoId];
+    aoAlterarMoradores(ids);
+  };
+
+  const mudarSegundo = (novoId: string) => {
+    if (!primeiroId) return;
+    aoAlterarMoradores(novoId ? [primeiroId, novoId] : [primeiroId]);
+  };
 
   return (
     <div
@@ -114,21 +163,77 @@ function CardDia({ dia, ehHoje, usuarioId }: CardDiaProps) {
             : 'border border-borda',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">
-          {rotuloCurto[dia.diaSemana]} · {formatarDiaMes(dia.data)}
-        </span>
-        {ehHoje && <Badge className="px-2 py-0 text-xs">Hoje</Badge>}
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold">
+            {rotuloCurto[dia.diaSemana]} · {formatarDiaMes(dia.data)}
+          </span>
+          {ehHoje && <Badge className="px-2 py-0 text-xs">Hoje</Badge>}
+        </div>
+
+        <p
+          className={cn(
+            'mt-3 text-sm font-medium',
+            nomes.length === 0 &&
+              (ehSeuDia ? 'font-normal text-tinta/70' : 'font-normal text-texto-suave'),
+          )}
+        >
+          {nomes.length > 0 ? listarTextos(nomes) : 'Sem morador'}
+        </p>
       </div>
 
-      <p
-        className={cn(
-          'mt-3 text-sm font-medium',
-          nomes.length === 0 && 'font-normal text-texto-suave',
-        )}
-      >
-        {nomes.length > 0 ? listarTextos(nomes) : 'Sem morador'}
-      </p>
+      {ehAdmin && (
+        <div
+          className={cn(
+            'mt-3 space-y-1.5 border-t pt-2.5',
+            ehSeuDia ? 'border-tinta/20' : 'border-borda',
+          )}
+        >
+          <label
+            htmlFor={`morador-1-${dia.data}`}
+            className={cn(
+              'block text-xs font-medium',
+              ehSeuDia ? 'text-tinta/80' : 'text-texto-suave',
+            )}
+          >
+            Alterar morador
+          </label>
+          <select
+            id={`morador-1-${dia.data}`}
+            value={primeiroId}
+            disabled={salvando}
+            onChange={(e) => mudarPrimeiro(e.target.value)}
+            className="h-8 w-full rounded-md border border-borda-forte bg-white px-2 text-xs text-texto focus:border-tinta focus:outline-none disabled:opacity-60"
+          >
+            <option value="">Ninguém</option>
+            {moradoresAtivos.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </select>
+
+          {primeiroId && moradoresAtivos.length > 1 && (
+            <select
+              id={`morador-2-${dia.data}`}
+              aria-label={`Segundo morador de ${rotuloCurto[dia.diaSemana]}`}
+              value={segundoId}
+              disabled={salvando}
+              onChange={(e) => mudarSegundo(e.target.value)}
+              className="h-8 w-full rounded-md border border-borda-forte bg-white px-2 text-xs text-texto focus:border-tinta focus:outline-none disabled:opacity-60"
+            >
+              <option value="">+ 2º morador</option>
+              {moradoresAtivos
+                .filter((m) => m.id !== primeiroId)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome}
+                  </option>
+                ))}
+            </select>
+          )}
+        </div>
+      )}
     </div>
   );
 }

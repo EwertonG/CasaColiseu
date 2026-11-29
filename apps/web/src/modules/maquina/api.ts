@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-import type { EscalaSemana } from '@casacoliseu/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { DiaEscala, EscalaSemana, Morador } from '@casacoliseu/shared';
 import { api } from '../../lib/api';
 
 export const CHAVE_MAQUINA = ['maquina'] as const;
+const CHAVE_MORADORES = ['moradores'] as const;
 
 export function useEscalaSemana(inicio?: string) {
   const caminho = inicio
@@ -11,5 +12,23 @@ export function useEscalaSemana(inicio?: string) {
   return useQuery({
     queryKey: [...CHAVE_MAQUINA, 'semana', inicio ?? 'atual'],
     queryFn: () => api<EscalaSemana>(caminho),
+  });
+}
+
+export function useMoradoresAtivos(habilitado: boolean) {
+  return useQuery({
+    queryKey: CHAVE_MORADORES,
+    queryFn: async () => (await api<{ moradores: Morador[] }>('/moradores')).moradores,
+    select: (moradores) => moradores.filter((m) => m.ativo),
+    enabled: habilitado,
+  });
+}
+
+export function useAlterarDiaMaquina() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ data, moradorIds }: { data: string; moradorIds: string[] }) =>
+      api<{ dia: DiaEscala }>(`/maquina/dia/${data}`, { method: 'PUT', body: { moradorIds } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_MAQUINA }),
   });
 }
