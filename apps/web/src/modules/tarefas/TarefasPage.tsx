@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import { hojeIso, inicioDaSemana, type Tarefa } from '@casacoliseu/shared';
-import { Badge, Button, Card, CardHeader, IconButton } from '../../components/ui';
+import { Badge, Button, Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { iconesAcao } from '../../lib/icones';
 import { diaMes, rotuloPrazo } from '../../lib/datas';
 import { useSessao } from '../auth/useSessao';
 import { useMarcarTarefa, useTarefasDaSemana } from './api';
+import { FormTarefa } from './FormTarefa';
+
+type ModalTarefa = { tarefa?: Tarefa } | null;
 
 export function TarefasPage() {
   const { usuario, ehAdmin } = useSessao();
   const [semana] = useState(() => inicioDaSemana(hojeIso()));
   const { data, isPending, error, refetch } = useTarefasDaSemana(semana);
+  const [modal, setModal] = useState<ModalTarefa>(null);
+  const editar = ehAdmin ? (tarefa: Tarefa) => setModal({ tarefa }) : undefined;
 
   const tarefas = data?.tarefas ?? [];
   const minhas = pendentesPrimeiro(tarefas.filter((t) => t.responsavel.id === usuario?.id));
@@ -19,13 +24,16 @@ export function TarefasPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-sans text-3xl font-semibold">Tarefas</h1>
-        <p className="mt-1 text-texto-suave">
-          {data
-            ? `${feitas} de ${tarefas.length} tarefas da semana feitas, ${tarefas.length - feitas} pendentes.`
-            : 'Tarefas da casa desta semana.'}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-sans text-3xl font-semibold">Tarefas</h1>
+          <p className="mt-1 text-texto-suave">
+            {data
+              ? `${feitas} de ${tarefas.length} tarefas da semana feitas, ${tarefas.length - feitas} pendentes.`
+              : 'Tarefas da casa desta semana.'}
+          </p>
+        </div>
+        {ehAdmin && <Button onClick={() => setModal({})}>Nova tarefa</Button>}
       </header>
 
       {error && (
@@ -51,7 +59,12 @@ export function TarefasPage() {
           ) : (
             <ul className="divide-y divide-borda border-t border-borda">
               {minhas.map((tarefa) => (
-                <MinhaTarefa key={tarefa.id} tarefa={tarefa} podeDesfazer={ehAdmin} />
+                <MinhaTarefa
+                  key={tarefa.id}
+                  tarefa={tarefa}
+                  podeDesfazer={ehAdmin}
+                  aoEditar={editar}
+                />
               ))}
             </ul>
           )}
@@ -76,12 +89,35 @@ export function TarefasPage() {
         ) : (
           <ul className="divide-y divide-borda border-t border-borda">
             {dosOutros.map((tarefa) => (
-              <TarefaDeOutro key={tarefa.id} tarefa={tarefa} ehAdmin={ehAdmin} />
+              <TarefaDeOutro key={tarefa.id} tarefa={tarefa} aoEditar={editar} />
             ))}
           </ul>
         )}
       </Card>
+
+      <Modal
+        aberto={modal !== null}
+        aoFechar={() => setModal(null)}
+        titulo={modal?.tarefa ? 'Editar tarefa' : 'Nova tarefa'}
+      >
+        {modal && (
+          <FormTarefa
+            key={modal.tarefa?.id ?? 'nova'}
+            tarefa={modal.tarefa}
+            aoConcluir={() => setModal(null)}
+          />
+        )}
+      </Modal>
     </div>
+  );
+}
+
+function BotaoEditar({ tarefa, aoEditar }: { tarefa: Tarefa; aoEditar: (t: Tarefa) => void }) {
+  const { editar: Editar } = iconesAcao;
+  return (
+    <IconButton rotulo={`Editar "${tarefa.titulo}"`} onClick={() => aoEditar(tarefa)}>
+      <Editar />
+    </IconButton>
   );
 }
 
@@ -163,7 +199,13 @@ function AcaoStatus({ tarefa, podeDesfazer, escuro }: AcaoStatusProps) {
   );
 }
 
-function MinhaTarefa({ tarefa, podeDesfazer }: { tarefa: Tarefa; podeDesfazer: boolean }) {
+type MinhaTarefaProps = {
+  tarefa: Tarefa;
+  podeDesfazer: boolean;
+  aoEditar?: (t: Tarefa) => void;
+};
+
+function MinhaTarefa({ tarefa, podeDesfazer, aoEditar }: MinhaTarefaProps) {
   return (
     <li className="flex items-center justify-between gap-4 py-3">
       <div>
@@ -172,13 +214,14 @@ function MinhaTarefa({ tarefa, podeDesfazer }: { tarefa: Tarefa; podeDesfazer: b
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <BadgeStatus tarefa={tarefa} />
+        {aoEditar && <BotaoEditar tarefa={tarefa} aoEditar={aoEditar} />}
         <AcaoStatus tarefa={tarefa} podeDesfazer={podeDesfazer} escuro />
       </div>
     </li>
   );
 }
 
-function TarefaDeOutro({ tarefa, ehAdmin }: { tarefa: Tarefa; ehAdmin: boolean }) {
+function TarefaDeOutro({ tarefa, aoEditar }: { tarefa: Tarefa; aoEditar?: (t: Tarefa) => void }) {
   return (
     <li className="flex items-center justify-between gap-4 py-3">
       <div>
@@ -189,7 +232,12 @@ function TarefaDeOutro({ tarefa, ehAdmin }: { tarefa: Tarefa; ehAdmin: boolean }
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <BadgeStatus tarefa={tarefa} />
-        {ehAdmin && <AcaoStatus tarefa={tarefa} podeDesfazer />}
+        {aoEditar && (
+          <>
+            <BotaoEditar tarefa={tarefa} aoEditar={aoEditar} />
+            <AcaoStatus tarefa={tarefa} podeDesfazer />
+          </>
+        )}
       </div>
     </li>
   );
