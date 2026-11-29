@@ -5,6 +5,8 @@ import {
   type contaFixaSchema,
   type FechamentoDoMes,
   type NotinhaEntrada,
+  type Pix,
+  type pixSchema,
   type TipoContaFixa,
 } from '@casacoliseu/shared';
 import type { z } from 'zod';
@@ -98,11 +100,30 @@ function notinhasDoMes(fechamento: FechamentoCompleto | null): NotinhaEntrada[] 
   }));
 }
 
+type BaseDoMes = Omit<FechamentoDoMes, 'acertados' | 'pix'>;
+
+export async function obterPix(): Promise<Pix | null> {
+  const pix = await prisma.configuracaoPix.findUnique({ where: { id: 'unica' } });
+  return pix ? { nomeRecebedor: pix.nomeRecebedor, chavePix: pix.chavePix } : null;
+}
+
 export async function obterMes(ano: number, mes: number): Promise<FechamentoDoMes> {
+  const [base, acertos, pix] = await Promise.all([
+    calcularMes(ano, mes),
+    prisma.acertoMes.findMany({
+      where: { fechamento: { ano, mes } },
+      select: { moradorId: true },
+    }),
+    obterPix(),
+  ]);
+  return { ...base, acertados: acertos.map((a) => a.moradorId), pix };
+}
+
+async function calcularMes(ano: number, mes: number): Promise<BaseDoMes> {
   const fechamento = await buscarFechamento(ano, mes);
 
   if (fechamento?.status === 'FECHADO' && fechamento.resultado) {
-    return fechamento.resultado as unknown as FechamentoDoMes;
+    return fechamento.resultado as unknown as BaseDoMes;
   }
 
   const moradores = await moradoresDoMes(fechamento);
@@ -174,7 +195,7 @@ export async function fecharMes(ano: number, mes: number) {
 
   const fechadoEm = new Date();
   const foto = {
-    ...(await obterMes(ano, mes)),
+    ...(await calcularMes(ano, mes)),
     status: 'FECHADO',
     fechadoEm: fechadoEm.toISOString(),
   };
@@ -194,5 +215,32 @@ export async function reabrirMes(ano: number, mes: number) {
     where: { id: fechamento.id },
     data: { status: 'ABERTO', fechadoEm: null, resultado: Prisma.DbNull },
   });
+  return obterMes(ano, mes);
+}
+
+export async function salvarPix(dados: z.output<typeof pixSchema>): Promise<Pix> {
+  await prisma.configuracaoPix.upsert({
+    where: { id: 'unica' },
+    create: { id: 'unica', ...dados },
+    update: dados,
+  });
+  return (await obterPix())!;
+}
+
+export async function marcarAcerto(ano: number, mes: number, moradorId: string, acertado: boolean) {
+  const fechamento = await prisma.fechamento.findUnique({ where: { ano_mes: { ano, mes } } });
+  if (!fechamento) throw new HttpError(404, 'Este mês ainda não tem contas lançadas.');
+  const morador = await prisma.user.findUnique({ where: { id: moradorId } });
+  if (!morador) throw new HttpError(404, 'Morador não encontrado.');
+
+  if (acertado) {
+    await prisma.acertoMes.upsert({
+      where: { fechamentoId_moradorId: { fechamentoId: fechamento.id, moradorId } },
+      create: { fechamentoId: fechamento.id, moradorId },
+      update: {},
+    });
+  } else {
+    await prisma.acertoMes.deleteMany({ where: { fechamentoId: fechamento.id, moradorId } });
+  }
   return obterMes(ano, mes);
 }

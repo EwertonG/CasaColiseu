@@ -1,11 +1,33 @@
 import { Router } from 'express';
-import { contaFixaSchema, mesSchema, tipoContaFixaSchema } from '@casacoliseu/shared';
+import {
+  acertoSchema,
+  contaFixaSchema,
+  mesSchema,
+  pixSchema,
+  tipoContaFixaSchema,
+} from '@casacoliseu/shared';
 import { requireAdmin, requireAuth } from '../../middlewares/auth';
-import { fecharMes, obterMes, reabrirMes, salvarContaFixa } from './contas.service';
+import {
+  fecharMes,
+  marcarAcerto,
+  obterMes,
+  obterPix,
+  reabrirMes,
+  salvarContaFixa,
+  salvarPix,
+} from './contas.service';
 
 export const contasRoutes = Router();
 
 contasRoutes.use(requireAuth);
+
+contasRoutes.get('/pix', async (_req, res) => {
+  res.json({ pix: await obterPix() });
+});
+
+contasRoutes.put('/pix', requireAdmin, async (req, res) => {
+  res.json({ pix: await salvarPix(pixSchema.parse(req.body)) });
+});
 
 contasRoutes.get('/:ano/:mes', async (req, res) => {
   const { ano, mes } = mesSchema.parse(req.params);
@@ -27,4 +49,10 @@ contasRoutes.post('/:ano/:mes/fechar', requireAdmin, async (req, res) => {
 contasRoutes.post('/:ano/:mes/reabrir', requireAdmin, async (req, res) => {
   const { ano, mes } = mesSchema.parse(req.params);
   res.json(await reabrirMes(ano, mes));
+});
+
+contasRoutes.put('/:ano/:mes/acertos/:moradorId', requireAdmin, async (req, res) => {
+  const { ano, mes } = mesSchema.parse(req.params);
+  const { acertado } = acertoSchema.parse(req.body);
+  res.json(await marcarAcerto(ano, mes, String(req.params.moradorId), acertado));
 });

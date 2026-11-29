@@ -45,7 +45,28 @@ export type FechamentoDoMes = {
   moradores: { id: string; nome: string }[];
   contasFixas: ContaFixaDoMes[];
   resultado: ResultadoFechamento;
+  acertados: string[];
+  pix: Pix | null;
 };
+
+export type Pix = { nomeRecebedor: string; chavePix: string };
+
+export const pixSchema = z.object({
+  nomeRecebedor: z
+    .string({ error: 'Informe quem recebe.' })
+    .trim()
+    .min(2, 'Informe quem recebe.')
+    .max(80, 'Use no máximo 80 caracteres.'),
+  chavePix: z
+    .string({ error: 'Informe a chave Pix.' })
+    .trim()
+    .min(3, 'Informe a chave Pix.')
+    .max(120, 'Use no máximo 120 caracteres.'),
+});
+
+export const acertoSchema = z.object({
+  acertado: z.boolean({ error: 'Informe se a conta foi acertada.' }),
+});
 
 const dataIso = z
   .string({ error: 'Informe a data.' })

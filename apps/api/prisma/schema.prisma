@@ -27,6 +27,7 @@ model User {
   notinhasPagas        Notinha[]             @relation("NotinhasPagas")
   notinhasEnviadas     Notinha[]             @relation("NotinhasEnviadas")
   participacoesNotinha ParticipacaoNotinha[]
+  acertos              AcertoMes[]
 
   @@map("usuarios")
 }
@@ -56,6 +57,7 @@ model Fechamento {
 
   contas   ContaFixa[]
   parcelas ParcelaNotinha[]
+  acertos  AcertoMes[]
 
   @@unique([ano, mes])
   @@map("fechamentos")
@@ -138,4 +140,24 @@ model ParcelaNotinha {
 
   @@unique([notinhaId, numero])
   @@map("parcelas_notinhas")
+}
+
+model AcertoMes {
+  fechamentoId String     @map("fechamento_id")
+  fechamento   Fechamento @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+  moradorId    String     @map("morador_id")
+  morador      User       @relation(fields: [moradorId], references: [id], onDelete: Cascade)
+  acertadoEm   DateTime   @default(now()) @map("acertado_em")
+
+  @@id([fechamentoId, moradorId])
+  @@map("acertos_mes")
+}
+
+model ConfiguracaoPix {
+  id            String   @id @default("unica")
+  nomeRecebedor String   @map("nome_recebedor")
+  chavePix      String   @map("chave_pix")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("configuracao_pix")
 }
