@@ -4,6 +4,7 @@ import { useSessao } from '../auth/useSessao';
 import { useMes, useNotinhas } from '../contas/api';
 import { useEscalaSemana, usePedidosTroca } from '../maquina/api';
 import { useTarefasDaSemana } from '../tarefas/api';
+import { CardEscala } from './CardEscala';
 import { CardPendencias } from './CardPendencias';
 import { montarResumoInicio } from './resumo';
 
@@ -70,6 +71,15 @@ export function InicioPage() {
           aoTentarDeNovo={tentarDeNovo}
         />
       </div>
+
+      <CardEscala
+        usuarioId={usuario.id}
+        hoje={hoje}
+        escala={escalaQuery.data}
+        carregando={escalaQuery.isPending}
+        erro={escalaQuery.error}
+        aoTentarDeNovo={() => void escalaQuery.refetch()}
+      />
     </div>
   );
 }
