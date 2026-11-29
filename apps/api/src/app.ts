@@ -6,6 +6,7 @@ import { env } from './env';
 import { prisma } from './lib/prisma';
 import { authRoutes } from './modules/auth/auth.routes';
 import { moradoresRoutes } from './modules/moradores/moradores.routes';
+import { contasRoutes } from './modules/contas/contas.routes';
 import { rotaNaoEncontrada, tratarErros } from './middlewares/erros';
 
 export function createApp() {
@@ -27,6 +28,7 @@ export function createApp() {
 
   app.use('/auth', authRoutes);
   app.use('/moradores', moradoresRoutes);
+  app.use('/contas', contasRoutes);
 
   app.use(rotaNaoEncontrada);
   app.use(tratarErros);

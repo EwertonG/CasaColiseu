@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { ErroDivisao, ErroFechamento } from '@casacoliseu/shared';
 import { HttpError } from '../lib/http-error';
 
 export const rotaNaoEncontrada: RequestHandler = (_req, res) => {
@@ -12,6 +13,11 @@ export const tratarErros: ErrorRequestHandler = (err, _req, res, _next) => {
       erro: 'Dados inválidos.',
       campos: err.issues.map((i) => ({ campo: i.path.join('.'), mensagem: i.message })),
     });
+    return;
+  }
+
+  if (err instanceof ErroFechamento || err instanceof ErroDivisao) {
+    res.status(400).json({ erro: err.message });
     return;
   }
 
