@@ -1,4 +1,11 @@
-import { hojeSaoPaulo, type DiaEscala, type Morador } from '@casacoliseu/shared';
+import { useState } from 'react';
+import {
+  hojeSaoPaulo,
+  segundaDaSemana,
+  somarDias,
+  type DiaEscala,
+  type Morador,
+} from '@casacoliseu/shared';
 import { Badge, Button, Card, CardHeader } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useSessao } from '../auth/useSessao';
@@ -36,10 +43,12 @@ function listarTextos(itens: string[]) {
 
 export function MaquinaPage() {
   const { usuario, ehAdmin } = useSessao();
-  const { data: escala, isPending, error, refetch } = useEscalaSemana();
+  const hoje = hojeSaoPaulo();
+  const segundaAtual = segundaDaSemana(hoje);
+  const [inicioSemana, setInicioSemana] = useState(segundaAtual);
+  const { data: escala, isPending, error, refetch } = useEscalaSemana(inicioSemana);
   const { data: moradoresAtivos = [] } = useMoradoresAtivos(ehAdmin);
   const alterarDia = useAlterarDiaMaquina();
-  const hoje = hojeSaoPaulo();
 
   const meusDias =
     escala?.dias.filter((dia) => dia.moradores.some((m) => m.id === usuario?.id)) ?? [];
@@ -60,6 +69,30 @@ export function MaquinaPage() {
         <div>
           <h1 className="font-sans text-3xl font-semibold">Máquina de lavar</h1>
           <p className="mt-1 text-texto-suave">{subtitulo}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variante="secundario"
+            tamanho="sm"
+            onClick={() => setInicioSemana((atual) => somarDias(atual, -7))}
+          >
+            ← Semana anterior
+          </Button>
+          <Button
+            variante="secundario"
+            tamanho="sm"
+            disabled={inicioSemana === segundaAtual}
+            onClick={() => setInicioSemana(segundaAtual)}
+          >
+            Esta semana
+          </Button>
+          <Button
+            variante="secundario"
+            tamanho="sm"
+            onClick={() => setInicioSemana((atual) => somarDias(atual, 7))}
+          >
+            Próxima semana →
+          </Button>
         </div>
       </header>
 
