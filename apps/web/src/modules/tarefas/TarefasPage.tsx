@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { hojeIso, inicioDaSemana, somarDias, type Tarefa } from '@casacoliseu/shared';
+import { hojeSaoPaulo, segundaDaSemana, somarDias, type Tarefa } from '@casacoliseu/shared';
 import { Badge, Button, Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { iconesAcao } from '../../lib/icones';
 import { diaMes, rotuloPrazo } from '../../lib/datas';
@@ -12,7 +12,7 @@ type ModalTarefa = { tarefa?: Tarefa } | null;
 
 export function TarefasPage() {
   const { usuario, ehAdmin } = useSessao();
-  const estaSemana = inicioDaSemana(hojeIso());
+  const estaSemana = segundaDaSemana(hojeSaoPaulo());
   const [semana, setSemana] = useState(estaSemana);
   const { data, isPending, error, refetch } = useTarefasDaSemana(semana);
   const [modal, setModal] = useState<ModalTarefa>(null);
@@ -108,7 +108,7 @@ export function TarefasPage() {
             key={modal.tarefa?.id ?? 'nova'}
             tarefa={modal.tarefa}
             aoConcluir={(prazo) => {
-              if (prazo) setSemana(inicioDaSemana(prazo));
+              if (prazo) setSemana(segundaDaSemana(prazo));
               setModal(null);
             }}
           />
@@ -202,7 +202,7 @@ function pendentesPrimeiro(lista: Tarefa[]) {
 
 function BadgeStatus({ tarefa }: { tarefa: Tarefa }) {
   if (tarefa.status === 'FEITA') return <Badge tom="sucesso">Feita</Badge>;
-  if (tarefa.prazo < hojeIso()) return <Badge tom="perigo">Atrasada</Badge>;
+  if (tarefa.prazo < hojeSaoPaulo()) return <Badge tom="perigo">Atrasada</Badge>;
   return <Badge tom="aviso">Pendente</Badge>;
 }
 

@@ -1,5 +1,5 @@
 import {
-  hojeIso,
+  hojeSaoPaulo,
   semanaDe,
   type SemanaTarefas,
   type Tarefa,
@@ -35,7 +35,7 @@ export function paraTarefa(tarefa: TarefaDoBanco): Tarefa {
   };
 }
 
-export async function listarSemana(dia = hojeIso()): Promise<SemanaTarefas> {
+export async function listarSemana(dia = hojeSaoPaulo()): Promise<SemanaTarefas> {
   const { inicio, fim } = semanaDe(dia);
   const tarefas = await prisma.tarefa.findMany({
     where: {

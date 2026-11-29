@@ -1,13 +1,13 @@
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hojeIso, semanaDe, somarDias } from '@casacoliseu/shared';
+import { hojeSaoPaulo, semanaDe, somarDias } from '@casacoliseu/shared';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { COOKIE_SESSAO } from '../src/lib/sessao';
 import { SENHA_TESTE, criarUsuario, limparUsuarios } from './helpers';
 
 const app = createApp();
-const { inicio, fim } = semanaDe(hojeIso());
+const { inicio, fim } = semanaDe(hojeSaoPaulo());
 
 async function cookieDe(usuario: string) {
   const res = await request(app).post('/auth/login').send({ login: usuario, senha: SENHA_TESTE });

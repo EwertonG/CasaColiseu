@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { hojeIso, tarefaSchema, type Tarefa, type TarefaInput } from '@casacoliseu/shared';
+import { hojeSaoPaulo, tarefaSchema, type Tarefa, type TarefaInput } from '@casacoliseu/shared';
 import { Button, Input, Select } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useMoradores } from '../moradores/api';
@@ -29,7 +29,7 @@ export function FormTarefa({ tarefa, aoConcluir }: FormTarefaProps) {
     defaultValues: {
       titulo: tarefa?.titulo ?? '',
       responsavelId: tarefa?.responsavel.id ?? '',
-      prazo: tarefa?.prazo ?? hojeIso(),
+      prazo: tarefa?.prazo ?? hojeSaoPaulo(),
     },
   });
 

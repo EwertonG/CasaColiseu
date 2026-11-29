@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { ehDataValida } from './datas';
+import { dataIsoValida } from './datas';
 
 export const STATUS_TAREFA = ['PENDENTE', 'FEITA'] as const;
 export type StatusTarefa = (typeof STATUS_TAREFA)[number];
 
 export const dataIsoSchema = z
   .string({ error: 'Informe a data.' })
-  .refine(ehDataValida, 'Data inválida.');
+  .refine(dataIsoValida, 'Data inválida.');
 
 export const tarefaSchema = z.object({
   titulo: z

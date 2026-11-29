@@ -1,4 +1,4 @@
-import { diaDaSemana, hojeIso, somarDias } from '@casacoliseu/shared';
+import { diaSemanaDe, hojeSaoPaulo, somarDias } from '@casacoliseu/shared';
 
 const nomesDias = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 
@@ -8,10 +8,10 @@ export function diaMes(iso: string) {
 }
 
 export function nomeDoDia(iso: string) {
-  return nomesDias[diaDaSemana(iso) - 1];
+  return nomesDias[diaSemanaDe(iso) - 1];
 }
 
-export function rotuloPrazo(iso: string, hoje = hojeIso()) {
+export function rotuloPrazo(iso: string, hoje = hojeSaoPaulo()) {
   if (iso === hoje) return `hoje, ${diaMes(iso)}`;
   if (iso === somarDias(hoje, 1)) return `amanhã, ${diaMes(iso)}`;
   return `${nomeDoDia(iso)}, ${diaMes(iso)}`;

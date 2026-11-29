@@ -12,17 +12,28 @@ enum Perfil {
   MORADOR
 }
 
+enum StatusTroca {
+  PENDENTE
+  ACEITO
+  RECUSADO
+  CANCELADO
+}
+
 model User {
-  id        String   @id @default(cuid())
-  nome      String
-  usuario   String   @unique
-  email     String?  @unique
-  senhaHash String   @map("senha_hash")
-  perfil    Perfil   @default(MORADOR)
-  ativo     Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  tarefas   Tarefa[]
+  id              String         @id @default(cuid())
+  nome            String
+  usuario         String         @unique
+  email           String?        @unique
+  senhaHash       String         @map("senha_hash")
+  perfil          Perfil         @default(MORADOR)
+  ativo           Boolean        @default(true)
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  escalaPadrao    EscalaPadrao[]
+  diasMaquina     DiaMaquina[]
+  trocasEnviadas  PedidoTroca[]  @relation("TrocasEnviadas")
+  trocasRecebidas PedidoTroca[]  @relation("TrocasRecebidas")
+  tarefas         Tarefa[]
 
   @@map("usuarios")
 }
@@ -45,4 +56,39 @@ model Tarefa {
 
   @@index([prazo])
   @@map("tarefas")
+}
+
+model EscalaPadrao {
+  id        String   @id @default(cuid())
+  diaSemana Int      @unique @map("dia_semana")
+  moradores User[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("escala_padrao")
+}
+
+model DiaMaquina {
+  id        String   @id @default(cuid())
+  data      DateTime @unique @db.Date
+  moradores User[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("dias_maquina")
+}
+
+model PedidoTroca {
+  id              String      @id @default(cuid())
+  solicitanteId   String      @map("solicitante_id")
+  solicitante     User        @relation("TrocasEnviadas", fields: [solicitanteId], references: [id], onDelete: Cascade)
+  destinatarioId  String      @map("destinatario_id")
+  destinatario    User        @relation("TrocasRecebidas", fields: [destinatarioId], references: [id], onDelete: Cascade)
+  diaSolicitante  DateTime    @map("dia_solicitante") @db.Date
+  diaDestinatario DateTime    @map("dia_destinatario") @db.Date
+  status          StatusTroca @default(PENDENTE)
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@map("pedidos_troca")
 }
