@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   hojeSaoPaulo,
   segundaDaSemana,
@@ -6,10 +6,15 @@ import {
   type DiaEscala,
   type Morador,
 } from '@casacoliseu/shared';
-import { Badge, Button, Card, CardHeader } from '../../components/ui';
+import { Badge, Button, Card, CardHeader, Select } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useSessao } from '../auth/useSessao';
-import { useAlterarDiaMaquina, useEscalaSemana, useMoradoresAtivos } from './api';
+import {
+  useAlterarDiaMaquina,
+  useCriarPedidoTroca,
+  useEscalaSemana,
+  useMoradoresAtivos,
+} from './api';
 
 const rotuloCurto: Record<number, string> = {
   1: 'Seg',
@@ -27,6 +32,16 @@ const rotuloLongo: Record<number, string> = {
   3: 'quarta-feira',
   4: 'quinta-feira',
   5: 'sexta-feira',
+  6: 'sábado',
+  7: 'domingo',
+};
+
+const rotuloTroca: Record<number, string> = {
+  1: 'segunda',
+  2: 'terça',
+  3: 'quarta',
+  4: 'quinta',
+  5: 'sexta',
   6: 'sábado',
   7: 'domingo',
 };
@@ -142,6 +157,17 @@ export function MaquinaPage() {
           </div>
         )}
       </Card>
+
+      {escala && usuario && meusDias.length > 0 && (
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <CardPedirTroca
+            dias={escala.dias}
+            meusDias={meusDias}
+            usuarioId={usuario.id}
+            hoje={hoje}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -268,5 +294,128 @@ function CardDia({
         </div>
       )}
     </div>
+  );
+}
+
+type CardPedirTrocaProps = {
+  dias: DiaEscala[];
+  meusDias: DiaEscala[];
+  usuarioId: string;
+  hoje: string;
+};
+
+function CardPedirTroca({ dias, meusDias, usuarioId, hoje }: CardPedirTrocaProps) {
+  const criarTroca = useCriarPedidoTroca();
+  const meusDiasFuturos = meusDias.filter((d) => d.data >= hoje);
+  const [meuDiaEscolhido, setMeuDiaEscolhido] = useState('');
+  const [alvoEscolhido, setAlvoEscolhido] = useState('');
+  const [enviado, setEnviado] = useState(false);
+
+  const meuDiaAtual =
+    meusDiasFuturos.find((d) => d.data === meuDiaEscolhido) ?? meusDiasFuturos[0] ?? null;
+
+  const idsNoMeuDia = new Set(meuDiaAtual?.moradores.map((m) => m.id) ?? []);
+
+  const opcoes = meuDiaAtual
+    ? dias
+        .filter(
+          (d) =>
+            d.data >= hoje &&
+            d.data !== meuDiaAtual.data &&
+            !d.moradores.some((m) => m.id === usuarioId),
+        )
+        .flatMap((d) =>
+          d.moradores
+            .filter((m) => !idsNoMeuDia.has(m.id))
+            .map((m) => ({
+              valor: `${m.id}|${d.data}`,
+              rotulo: `${m.nome} · ${rotuloTroca[d.diaSemana]}, ${formatarDiaMes(d.data)}`,
+              moradorId: m.id,
+              data: d.data,
+            })),
+        )
+    : [];
+
+  const opcaoSelecionada = opcoes.find((o) => o.valor === alvoEscolhido) ?? opcoes[0] ?? null;
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    if (!meuDiaAtual || !opcaoSelecionada) return;
+    setEnviado(false);
+    criarTroca.mutate(
+      {
+        meuDia: meuDiaAtual.data,
+        comMoradorId: opcaoSelecionada.moradorId,
+        diaDele: opcaoSelecionada.data,
+      },
+      { onSuccess: () => setEnviado(true) },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader titulo="Pedir uma troca" />
+
+      {meusDiasFuturos.length === 0 ? (
+        <p className="text-sm text-texto-suave">Seu dia nesta semana já passou.</p>
+      ) : (
+        <form onSubmit={enviar} className="flex flex-col gap-4">
+          {meusDiasFuturos.length > 1 && (
+            <Select
+              id="troca-meu-dia"
+              label="Seu dia"
+              value={meuDiaAtual?.data ?? ''}
+              onChange={(e) => {
+                setMeuDiaEscolhido(e.target.value);
+                setEnviado(false);
+              }}
+            >
+              {meusDiasFuturos.map((d) => (
+                <option key={d.data} value={d.data}>
+                  {rotuloTroca[d.diaSemana]}, {formatarDiaMes(d.data)}
+                </option>
+              ))}
+            </Select>
+          )}
+
+          <Select
+            id="troca-alvo"
+            label="Trocar com quem?"
+            value={opcaoSelecionada?.valor ?? ''}
+            disabled={opcoes.length === 0 || criarTroca.isPending}
+            onChange={(e) => {
+              setAlvoEscolhido(e.target.value);
+              setEnviado(false);
+            }}
+          >
+            {opcoes.length === 0 ? (
+              <option value="">Nenhum morador disponível nos próximos dias</option>
+            ) : (
+              opcoes.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  {o.rotulo}
+                </option>
+              ))
+            )}
+          </Select>
+
+          {criarTroca.error && (
+            <p role="alert" className="rounded-lg bg-perigo-claro px-3 py-2 text-sm text-perigo">
+              {criarTroca.error.message}
+            </p>
+          )}
+
+          {enviado && !criarTroca.error && (
+            <p className="rounded-lg bg-sucesso-claro px-3 py-2 text-sm text-sucesso">
+              Pedido de troca enviado.
+            </p>
+          )}
+
+          <Button type="submit" disabled={!opcaoSelecionada || criarTroca.isPending}>
+            {criarTroca.isPending ? 'Enviando...' : 'Enviar pedido de troca'}
+          </Button>
+        </form>
+      )}
+    </Card>
   );
 }

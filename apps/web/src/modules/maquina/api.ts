@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DiaEscala, EscalaSemana, Morador } from '@casacoliseu/shared';
+import type {
+  CriarPedidoTrocaInput,
+  DiaEscala,
+  EscalaSemana,
+  Morador,
+  PedidoTroca,
+} from '@casacoliseu/shared';
 import { api } from '../../lib/api';
 
 export const CHAVE_MAQUINA = ['maquina'] as const;
@@ -29,6 +35,15 @@ export function useAlterarDiaMaquina() {
   return useMutation({
     mutationFn: ({ data, moradorIds }: { data: string; moradorIds: string[] }) =>
       api<{ dia: DiaEscala }>(`/maquina/dia/${data}`, { method: 'PUT', body: { moradorIds } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_MAQUINA }),
+  });
+}
+
+export function useCriarPedidoTroca() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dados: CriarPedidoTrocaInput) =>
+      api<{ pedido: PedidoTroca }>('/maquina/trocas', { method: 'POST', body: dados }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE_MAQUINA }),
   });
 }
