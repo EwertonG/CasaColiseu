@@ -15,6 +15,9 @@ jobs:
     name: Lint, build e testes
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
 
     services:
       postgres:
@@ -60,5 +63,23 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Testes
-        run: npm test
+      - name: Testes com cobertura
+        run: npm run test:cov -w @casacoliseu/api
+
+      - name: Testes do shared
+        run: npm run test -w @casacoliseu/shared --if-present
+
+      - name: Enviar relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: apps/api/coverage
+
+      - name: Comentar cobertura no PR
+        if: always() && github.event_name == 'pull_request'
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          working-directory: apps/api
+          name: API
+          file-coverage-mode: all

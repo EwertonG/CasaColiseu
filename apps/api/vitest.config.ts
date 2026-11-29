@@ -13,5 +13,12 @@ export default defineConfig({
       DATABASE_URL: DATABASE_URL_TESTE,
       JWT_SECRET: 'segredo-so-para-testes-com-mais-de-32-caracteres',
     },
+    coverage: {
+      provider: 'v8',
+      reporter: [['text', { skipFull: false }], 'lcov', 'html', 'json-summary', 'json'],
+      reportOnFailure: true,
+      include: ['src/**/*.ts'],
+      exclude: ['src/server.ts', 'src/types/**', 'src/generated/**'],
+    },
   },
 });

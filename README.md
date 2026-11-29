@@ -66,19 +66,20 @@ O `.env.example` já funciona para desenvolvimento. Para um ambiente real, gere 
 
 ## Scripts
 
-| Script               | O que faz                                                |
-| -------------------- | -------------------------------------------------------- |
-| `npm run dev`        | Sobe o site e a API juntos, recarregando ao salvar       |
-| `npm run build`      | Gera o build de produção de todos os pacotes             |
-| `npm test`           | Roda os testes automáticos                               |
-| `npm run lint`       | Verifica o código com ESLint                             |
-| `npm run typecheck`  | Verifica os tipos do TypeScript                          |
-| `npm run format`     | Formata o código com Prettier                            |
-| `npm run db:up`      | Sobe o Postgres no Docker                                |
-| `npm run db:down`    | Derruba o Postgres (os dados ficam guardados no volume)  |
-| `npm run db:migrate` | Aplica as migrations do banco                            |
-| `npm run db:seed`    | Cria o administrador inicial a partir do `apps/api/.env` |
-| `npm run db:studio`  | Abre o Prisma Studio para ver os dados                   |
+| Script                                 | O que faz                                                |
+| -------------------------------------- | -------------------------------------------------------- |
+| `npm run dev`                          | Sobe o site e a API juntos, recarregando ao salvar       |
+| `npm run build`                        | Gera o build de produção de todos os pacotes             |
+| `npm test`                             | Roda os testes automáticos                               |
+| `npm run test:cov -w @casacoliseu/api` | Roda os testes e gera o relatório de cobertura           |
+| `npm run lint`                         | Verifica o código com ESLint                             |
+| `npm run typecheck`                    | Verifica os tipos do TypeScript                          |
+| `npm run format`                       | Formata o código com Prettier                            |
+| `npm run db:up`                        | Sobe o Postgres no Docker                                |
+| `npm run db:down`                      | Derruba o Postgres (os dados ficam guardados no volume)  |
+| `npm run db:migrate`                   | Aplica as migrations do banco                            |
+| `npm run db:seed`                      | Cria o administrador inicial a partir do `apps/api/.env` |
+| `npm run db:studio`                    | Abre o Prisma Studio para ver os dados                   |
 
 ## Banco de dados
 
