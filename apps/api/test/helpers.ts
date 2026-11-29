@@ -10,13 +10,13 @@ const hash = bcrypt.hashSync(SENHA_TESTE, 4);
 
 const criados: string[] = [];
 
-type Opcoes = { perfil?: Perfil; ativo?: boolean; email?: string };
+type Opcoes = { nome?: string; perfil?: Perfil; ativo?: boolean; email?: string };
 
-export async function criarUsuario({ perfil = 'MORADOR', ativo = true, email }: Opcoes = {}) {
+export async function criarUsuario({ nome, perfil = 'MORADOR', ativo = true, email }: Opcoes = {}) {
   const sufixo = Math.random().toString(36).slice(2, 10);
   const usuario = await prisma.user.create({
     data: {
-      nome: `Teste ${sufixo}`,
+      nome: nome ?? `Teste ${sufixo}`,
       usuario: `teste_${sufixo}`,
       email: email ?? null,
       senhaHash: hash,
@@ -53,4 +53,10 @@ export async function entrar(app: Express, usuario: string, senha = SENHA_TESTE)
   const sessao = cookies.find((c) => c.startsWith(`${COOKIE_SESSAO}=`));
   if (!sessao) throw new Error(`Login falhou para ${usuario}: ${res.status}`);
   return sessao.split(';')[0];
+}
+
+export async function limparMaquina() {
+  await prisma.pedidoTroca.deleteMany();
+  await prisma.diaMaquina.deleteMany();
+  await prisma.escalaPadrao.deleteMany();
 }

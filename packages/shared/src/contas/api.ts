@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dataIsoValida } from '../datas';
 import { TIPOS_CONTA_FIXA, type ResultadoFechamento, type TipoContaFixa } from './fechamento';
 
 export const mesSchema = z.object({
@@ -68,10 +69,7 @@ export const acertoSchema = z.object({
   acertado: z.boolean({ error: 'Informe se a conta foi acertada.' }),
 });
 
-const dataIso = z
-  .string({ error: 'Informe a data.' })
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.')
-  .refine((iso) => new Date(`${iso}T00:00:00Z`).toISOString().startsWith(iso), 'Data inválida.');
+const dataIso = z.string({ error: 'Informe a data.' }).refine(dataIsoValida, 'Data inválida.');
 
 export const STATUS_NOTINHA = ['AGUARDANDO', 'APROVADA', 'RECUSADA'] as const;
 export type StatusNotinha = (typeof STATUS_NOTINHA)[number];

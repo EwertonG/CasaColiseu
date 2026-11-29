@@ -1,3 +1,5 @@
+import { hojeSaoPaulo } from '@casacoliseu/shared';
+
 const nomes = [
   'janeiro',
   'fevereiro',
@@ -24,9 +26,7 @@ export function mesPorExtenso({ ano, mes }: AnoMes) {
   return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} de ${ano}`;
 }
 
-export function hojeNoBrasil() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-}
+export const hojeNoBrasil = () => hojeSaoPaulo();
 
 export function mesAtual(): AnoMes {
   const [ano, mes] = hojeNoBrasil().split('-').map(Number);
