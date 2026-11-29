@@ -7,13 +7,14 @@ import { useSessao } from '../auth/useSessao';
 import { useMarcarTarefa, useTarefasDaSemana } from './api';
 
 export function TarefasPage() {
-  const { usuario } = useSessao();
+  const { usuario, ehAdmin } = useSessao();
   const [semana] = useState(() => inicioDaSemana(hojeIso()));
   const { data, isPending, error, refetch } = useTarefasDaSemana(semana);
 
   const tarefas = data?.tarefas ?? [];
   const minhas = pendentesPrimeiro(tarefas.filter((t) => t.responsavel.id === usuario?.id));
   const minhasPendentes = minhas.filter((t) => t.status === 'PENDENTE');
+  const dosOutros = tarefas.filter((t) => t.responsavel.id !== usuario?.id);
   const feitas = tarefas.filter((t) => t.status === 'FEITA').length;
 
   return (
@@ -50,7 +51,7 @@ export function TarefasPage() {
           ) : (
             <ul className="divide-y divide-borda border-t border-borda">
               {minhas.map((tarefa) => (
-                <MinhaTarefa key={tarefa.id} tarefa={tarefa} />
+                <MinhaTarefa key={tarefa.id} tarefa={tarefa} podeDesfazer={ehAdmin} />
               ))}
             </ul>
           )}
@@ -62,6 +63,24 @@ export function TarefasPage() {
           periodo={data ? `${diaMes(data.inicio)} a ${diaMes(data.fim)}` : undefined}
         />
       </div>
+
+      <Card>
+        <CardHeader
+          titulo="Tarefas dos outros moradores"
+          lateral={ehAdmin ? 'Você edita como administrador' : undefined}
+        />
+        {!isPending && dosOutros.length === 0 ? (
+          <p className="border-t border-borda py-4 text-texto-suave">
+            Nenhuma tarefa dos outros moradores nesta semana.
+          </p>
+        ) : (
+          <ul className="divide-y divide-borda border-t border-borda">
+            {dosOutros.map((tarefa) => (
+              <TarefaDeOutro key={tarefa.id} tarefa={tarefa} ehAdmin={ehAdmin} />
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }
@@ -113,10 +132,38 @@ function BadgeStatus({ tarefa }: { tarefa: Tarefa }) {
   return <Badge tom="aviso">Pendente</Badge>;
 }
 
-function MinhaTarefa({ tarefa }: { tarefa: Tarefa }) {
-  const marcar = useMarcarTarefa();
-  const { concluir: Concluir } = iconesAcao;
+type AcaoStatusProps = { tarefa: Tarefa; podeDesfazer: boolean; escuro?: boolean };
 
+function AcaoStatus({ tarefa, podeDesfazer, escuro }: AcaoStatusProps) {
+  const marcar = useMarcarTarefa();
+  const { concluir: Concluir, desfazer: Desfazer } = iconesAcao;
+
+  if (tarefa.status === 'FEITA') {
+    if (!podeDesfazer) return null;
+    return (
+      <IconButton
+        rotulo={`Desfazer "${tarefa.titulo}"`}
+        disabled={marcar.isPending}
+        onClick={() => marcar.mutate({ id: tarefa.id, feita: false })}
+      >
+        <Desfazer />
+      </IconButton>
+    );
+  }
+
+  return (
+    <IconButton
+      rotulo={`Concluir "${tarefa.titulo}"`}
+      variante={escuro ? 'escuro' : 'contorno'}
+      disabled={marcar.isPending}
+      onClick={() => marcar.mutate({ id: tarefa.id, feita: true })}
+    >
+      <Concluir />
+    </IconButton>
+  );
+}
+
+function MinhaTarefa({ tarefa, podeDesfazer }: { tarefa: Tarefa; podeDesfazer: boolean }) {
   return (
     <li className="flex items-center justify-between gap-4 py-3">
       <div>
@@ -125,16 +172,24 @@ function MinhaTarefa({ tarefa }: { tarefa: Tarefa }) {
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <BadgeStatus tarefa={tarefa} />
-        {tarefa.status === 'PENDENTE' && (
-          <IconButton
-            rotulo={`Concluir "${tarefa.titulo}"`}
-            variante="escuro"
-            disabled={marcar.isPending}
-            onClick={() => marcar.mutate({ id: tarefa.id, feita: true })}
-          >
-            <Concluir />
-          </IconButton>
-        )}
+        <AcaoStatus tarefa={tarefa} podeDesfazer={podeDesfazer} escuro />
+      </div>
+    </li>
+  );
+}
+
+function TarefaDeOutro({ tarefa, ehAdmin }: { tarefa: Tarefa; ehAdmin: boolean }) {
+  return (
+    <li className="flex items-center justify-between gap-4 py-3">
+      <div>
+        <p className="text-[15px] font-medium">{tarefa.titulo}</p>
+        <p className="text-sm text-texto-suave">
+          {tarefa.responsavel.nome} · até {diaMes(tarefa.prazo)}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <BadgeStatus tarefa={tarefa} />
+        {ehAdmin && <AcaoStatus tarefa={tarefa} podeDesfazer />}
       </div>
     </li>
   );
