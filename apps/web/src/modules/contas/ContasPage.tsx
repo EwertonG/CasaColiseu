@@ -7,6 +7,7 @@ import { mesAtual, mesPorExtenso } from '../../lib/meses';
 import { useSessao } from '../auth/useSessao';
 import { CardSaldo } from './CardSaldo';
 import { FormGasto } from './FormGasto';
+import { GastosAguardando, MeusGastos } from './ListaGastos';
 
 export function ContasPage() {
   const navigate = useNavigate();
@@ -49,6 +50,8 @@ export function ContasPage() {
 
         <CardSaldo mes={atual} />
       </div>
+
+      {ehAdmin ? <GastosAguardando /> : <MeusGastos />}
 
       <Modal
         aberto={novoGasto}
