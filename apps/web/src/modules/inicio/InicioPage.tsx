@@ -4,19 +4,20 @@ import { useSessao } from '../auth/useSessao';
 import { useMes, useNotinhas } from '../contas/api';
 import { useEscalaSemana, usePedidosTroca } from '../maquina/api';
 import { useTarefasDaSemana } from '../tarefas/api';
+import { CardPendencias } from './CardPendencias';
 import { montarResumoInicio } from './resumo';
 
 export function InicioPage() {
-  const { usuario } = useSessao();
+  const { usuario, ehAdmin } = useSessao();
   const hoje = hojeSaoPaulo();
   const segunda = segundaDaSemana(hoje);
   const mes = mesAtual();
 
-  const { data: semanaTarefas } = useTarefasDaSemana(segunda);
-  const { data: escala } = useEscalaSemana();
-  const { data: trocas } = usePedidosTroca();
-  const { data: fechamento } = useMes(mes);
-  const { data: notinhas } = useNotinhas('AGUARDANDO');
+  const tarefasQuery = useTarefasDaSemana(segunda);
+  const escalaQuery = useEscalaSemana();
+  const trocasQuery = usePedidosTroca();
+  const fechamentoQuery = useMes(mes);
+  const notinhasQuery = useNotinhas('AGUARDANDO');
 
   if (!usuario) return null;
 
@@ -24,12 +25,28 @@ export function InicioPage() {
     nome: usuario.nome,
     usuarioId: usuario.id,
     hoje,
-    tarefas: semanaTarefas?.tarefas,
-    escala,
-    trocasRecebidas: trocas?.recebidos,
-    fechamento,
-    notinhasAguardando: notinhas,
+    tarefas: tarefasQuery.data?.tarefas,
+    escala: escalaQuery.data,
+    trocasRecebidas: trocasQuery.data?.recebidos,
+    fechamento: fechamentoQuery.data,
+    notinhasAguardando: notinhasQuery.data,
   });
+
+  const carregandoPendencias =
+    tarefasQuery.isPending ||
+    trocasQuery.isPending ||
+    fechamentoQuery.isPending ||
+    notinhasQuery.isPending;
+
+  const erroPendencias =
+    tarefasQuery.error ?? trocasQuery.error ?? fechamentoQuery.error ?? notinhasQuery.error;
+
+  const tentarDeNovo = () => {
+    void tarefasQuery.refetch();
+    void trocasQuery.refetch();
+    void fechamentoQuery.refetch();
+    void notinhasQuery.refetch();
+  };
 
   return (
     <div className="space-y-6">
@@ -37,6 +54,22 @@ export function InicioPage() {
         <h1 className="text-5xl">{resumo.titulo}</h1>
         <p className="mt-2 text-lg text-texto-suave">{resumo.subtitulo}</p>
       </header>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
+        <CardPendencias
+          usuarioId={usuario.id}
+          ehAdmin={ehAdmin}
+          hoje={hoje}
+          mes={mes}
+          tarefas={tarefasQuery.data?.tarefas ?? []}
+          trocasRecebidas={trocasQuery.data?.recebidos ?? []}
+          fechamento={fechamentoQuery.data}
+          notinhasAguardando={notinhasQuery.data ?? []}
+          carregando={carregandoPendencias}
+          erro={erroPendencias}
+          aoTentarDeNovo={tentarDeNovo}
+        />
+      </div>
     </div>
   );
 }
