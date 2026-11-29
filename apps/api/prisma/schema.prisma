@@ -23,5 +23,60 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  participacoesContas ParticipacaoConta[]
+
   @@map("usuarios")
+}
+
+enum TipoContaFixa {
+  ALUGUEL
+  LUZ
+  AGUA
+  INTERNET
+  CAIXINHA
+}
+
+enum StatusFechamento {
+  ABERTO
+  FECHADO
+}
+
+model Fechamento {
+  id        String           @id @default(cuid())
+  ano       Int
+  mes       Int
+  status    StatusFechamento @default(ABERTO)
+  fechadoEm DateTime?        @map("fechado_em")
+  resultado Json?
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  contas ContaFixa[]
+
+  @@unique([ano, mes])
+  @@map("fechamentos")
+}
+
+model ContaFixa {
+  id           String        @id @default(cuid())
+  fechamentoId String        @map("fechamento_id")
+  fechamento   Fechamento    @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+  tipo         TipoContaFixa
+  valor        Int
+
+  participantes ParticipacaoConta[]
+
+  @@unique([fechamentoId, tipo])
+  @@map("contas_fixas")
+}
+
+model ParticipacaoConta {
+  contaId   String    @map("conta_id")
+  conta     ContaFixa @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  moradorId String    @map("morador_id")
+  morador   User      @relation(fields: [moradorId], references: [id], onDelete: Cascade)
+  valorFixo Int?      @map("valor_fixo")
+
+  @@id([contaId, moradorId])
+  @@map("participacoes_contas")
 }
