@@ -66,6 +66,9 @@ jobs:
       - name: Testes com cobertura
         run: npm run test:cov -w @casacoliseu/api
 
+      - name: Testes do shared
+        run: npm run test -w @casacoliseu/shared --if-present
+
       - name: Enviar relatório de cobertura
         if: always()
         uses: actions/upload-artifact@v4
