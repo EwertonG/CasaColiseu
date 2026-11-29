@@ -1,4 +1,7 @@
 import bcrypt from 'bcryptjs';
+import request from 'supertest';
+import type { Express } from 'express';
+import { COOKIE_SESSAO } from '../src/lib/sessao';
 import { prisma } from '../src/lib/prisma';
 import type { Perfil } from '../src/generated/prisma/enums';
 
@@ -36,6 +39,20 @@ export function sufixoAleatorio() {
 export async function limparUsuarios() {
   if (criados.length === 0) return;
   await prisma.user.deleteMany({ where: { id: { in: criados.splice(0) } } });
+}
+
+export async function limparContas() {
+  await prisma.fechamento.deleteMany();
+  await prisma.configuracaoPix.deleteMany();
+}
+
+export async function entrar(app: Express, usuario: string, senha = SENHA_TESTE) {
+  const res = await request(app).post('/auth/login').send({ login: usuario, senha });
+  const valor = res.headers['set-cookie'] as string[] | string | undefined;
+  const cookies = Array.isArray(valor) ? valor : valor ? [valor] : [];
+  const sessao = cookies.find((c) => c.startsWith(`${COOKIE_SESSAO}=`));
+  if (!sessao) throw new Error(`Login falhou para ${usuario}: ${res.status}`);
+  return sessao.split(';')[0];
 }
 
 export async function limparMaquina() {

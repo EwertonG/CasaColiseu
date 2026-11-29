@@ -238,3 +238,23 @@ describe('PATCH /moradores/:id/status', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('GET /moradores/ativos', () => {
+  it('qualquer morador logado vê os ativos, só com id e nome', async () => {
+    const morador = await criarUsuario();
+    const inativo = await criarUsuario({ ativo: false });
+    const res = await request(app)
+      .get('/moradores/ativos')
+      .set('Cookie', await cookieDe(morador.usuario));
+
+    expect(res.status).toBe(200);
+    const ids = res.body.moradores.map((m: { id: string }) => m.id);
+    expect(ids).toEqual(expect.arrayContaining([admin.id, morador.id]));
+    expect(ids).not.toContain(inativo.id);
+    expect(Object.keys(res.body.moradores[0]).sort()).toEqual(['id', 'nome']);
+  });
+
+  it('exige login', async () => {
+    expect((await request(app).get('/moradores/ativos')).status).toBe(401);
+  });
+});

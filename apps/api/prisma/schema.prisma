@@ -33,8 +33,165 @@ model User {
   diasMaquina     DiaMaquina[]
   trocasEnviadas  PedidoTroca[]  @relation("TrocasEnviadas")
   trocasRecebidas PedidoTroca[]  @relation("TrocasRecebidas")
+  tarefas         Tarefa[]
+
+  participacoesContas  ParticipacaoConta[]
+  notinhasPagas        Notinha[]             @relation("NotinhasPagas")
+  notinhasEnviadas     Notinha[]             @relation("NotinhasEnviadas")
+  participacoesNotinha ParticipacaoNotinha[]
+  acertos              AcertoMes[]
 
   @@map("usuarios")
+}
+
+enum TipoContaFixa {
+  ALUGUEL
+  LUZ
+  AGUA
+  INTERNET
+  CAIXINHA
+}
+
+enum StatusFechamento {
+  ABERTO
+  FECHADO
+}
+
+model Fechamento {
+  id        String           @id @default(cuid())
+  ano       Int
+  mes       Int
+  status    StatusFechamento @default(ABERTO)
+  fechadoEm DateTime?        @map("fechado_em")
+  resultado Json?
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  contas   ContaFixa[]
+  parcelas ParcelaNotinha[]
+  acertos  AcertoMes[]
+
+  @@unique([ano, mes])
+  @@map("fechamentos")
+}
+
+model ContaFixa {
+  id           String        @id @default(cuid())
+  fechamentoId String        @map("fechamento_id")
+  fechamento   Fechamento    @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+  tipo         TipoContaFixa
+  valor        Int
+
+  participantes ParticipacaoConta[]
+
+  @@unique([fechamentoId, tipo])
+  @@map("contas_fixas")
+}
+
+model ParticipacaoConta {
+  contaId   String    @map("conta_id")
+  conta     ContaFixa @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  moradorId String    @map("morador_id")
+  morador   User      @relation(fields: [moradorId], references: [id], onDelete: Cascade)
+  valorFixo Int?      @map("valor_fixo")
+
+  @@id([contaId, moradorId])
+  @@map("participacoes_contas")
+}
+
+enum StatusNotinha {
+  AGUARDANDO
+  APROVADA
+  RECUSADA
+}
+
+model Notinha {
+  id                   String        @id @default(cuid())
+  descricao            String
+  valor                Int
+  data                 DateTime      @db.Date
+  pagaPelaCaixinha     Boolean       @default(false) @map("paga_pela_caixinha")
+  pagadorId            String?       @map("pagador_id")
+  pagador              User?         @relation("NotinhasPagas", fields: [pagadorId], references: [id], onDelete: Cascade)
+  enviadaPorId         String        @map("enviada_por_id")
+  enviadaPor           User          @relation("NotinhasEnviadas", fields: [enviadaPorId], references: [id], onDelete: Cascade)
+  convidados           Int           @default(0)
+  observacaoConvidados String?       @map("observacao_convidados")
+  parcelas             Int           @default(1)
+  status               StatusNotinha @default(AGUARDANDO)
+  decididaEm           DateTime?     @map("decidida_em")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  participantes ParticipacaoNotinha[]
+  lancamentos   ParcelaNotinha[]
+
+  @@index([status])
+  @@map("notinhas")
+}
+
+model ParticipacaoNotinha {
+  notinhaId String  @map("notinha_id")
+  notinha   Notinha @relation(fields: [notinhaId], references: [id], onDelete: Cascade)
+  moradorId String  @map("morador_id")
+  morador   User    @relation(fields: [moradorId], references: [id], onDelete: Cascade)
+  cotas     Int     @default(1)
+
+  @@id([notinhaId, moradorId])
+  @@map("participacoes_notinhas")
+}
+
+model ParcelaNotinha {
+  id           String     @id @default(cuid())
+  notinhaId    String     @map("notinha_id")
+  notinha      Notinha    @relation(fields: [notinhaId], references: [id], onDelete: Cascade)
+  numero       Int
+  fechamentoId String     @map("fechamento_id")
+  fechamento   Fechamento @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+  valor        Int
+
+  @@unique([notinhaId, numero])
+  @@map("parcelas_notinhas")
+}
+
+model AcertoMes {
+  fechamentoId String     @map("fechamento_id")
+  fechamento   Fechamento @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+  moradorId    String     @map("morador_id")
+  morador      User       @relation(fields: [moradorId], references: [id], onDelete: Cascade)
+  acertadoEm   DateTime   @default(now()) @map("acertado_em")
+
+  @@id([fechamentoId, moradorId])
+  @@map("acertos_mes")
+}
+
+model ConfiguracaoPix {
+  id            String   @id @default("unica")
+  nomeRecebedor String   @map("nome_recebedor")
+  chavePix      String   @map("chave_pix")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("configuracao_pix")
+}
+
+enum StatusTarefa {
+  PENDENTE
+  FEITA
+}
+
+model Tarefa {
+  id            String       @id @default(cuid())
+  titulo        String
+  responsavelId String       @map("responsavel_id")
+  responsavel   User         @relation(fields: [responsavelId], references: [id], onDelete: Cascade)
+  prazo         DateTime     @db.Date
+  status        StatusTarefa @default(PENDENTE)
+  concluidaEm   DateTime?    @map("concluida_em")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  @@index([prazo])
+  @@map("tarefas")
 }
 
 model EscalaPadrao {
@@ -63,8 +220,8 @@ model PedidoTroca {
   solicitante     User        @relation("TrocasEnviadas", fields: [solicitanteId], references: [id], onDelete: Cascade)
   destinatarioId  String      @map("destinatario_id")
   destinatario    User        @relation("TrocasRecebidas", fields: [destinatarioId], references: [id], onDelete: Cascade)
-  diaSolicitante  DateTime    @db.Date @map("dia_solicitante")
-  diaDestinatario DateTime    @db.Date @map("dia_destinatario")
+  diaSolicitante  DateTime    @map("dia_solicitante") @db.Date
+  diaDestinatario DateTime    @map("dia_destinatario") @db.Date
   status          StatusTroca @default(PENDENTE)
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")

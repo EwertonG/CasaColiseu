@@ -7,6 +7,9 @@ import { prisma } from './lib/prisma';
 import { authRoutes } from './modules/auth/auth.routes';
 import { maquinaRoutes } from './modules/maquina/maquina.routes';
 import { moradoresRoutes } from './modules/moradores/moradores.routes';
+import { contasRoutes } from './modules/contas/contas.routes';
+import { notinhasRoutes } from './modules/notinhas/notinhas.routes';
+import { tarefasRoutes } from './modules/tarefas/tarefas.routes';
 import { rotaNaoEncontrada, tratarErros } from './middlewares/erros';
 
 export function createApp() {
@@ -29,6 +32,9 @@ export function createApp() {
   app.use('/auth', authRoutes);
   app.use('/maquina', maquinaRoutes);
   app.use('/moradores', moradoresRoutes);
+  app.use('/contas', contasRoutes);
+  app.use('/notinhas', notinhasRoutes);
+  app.use('/tarefas', tarefasRoutes);
 
   app.use(rotaNaoEncontrada);
   app.use(tratarErros);
