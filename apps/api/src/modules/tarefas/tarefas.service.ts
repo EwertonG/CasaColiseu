@@ -1,5 +1,6 @@
 import {
   hojeSaoPaulo,
+  podeDesfazerTarefa,
   semanaDe,
   type SemanaTarefas,
   type Tarefa,
@@ -59,10 +60,13 @@ export async function marcarTarefa(id: string, feita: boolean, quem: User): Prom
   const ehAdmin = quem.perfil === 'ADMIN';
 
   if (!ehAdmin && tarefa.responsavelId !== quem.id) {
-    throw new HttpError(403, 'Você só pode concluir as suas próprias tarefas.');
+    throw new HttpError(403, 'Você só pode alterar as suas próprias tarefas.');
   }
-  if (!ehAdmin && !feita) {
-    throw new HttpError(403, 'Só o administrador pode desfazer uma tarefa concluída.');
+  if (!ehAdmin && !feita && !podeDesfazerTarefa(paraIso(tarefa.prazo))) {
+    throw new HttpError(
+      403,
+      'A semana desta tarefa já acabou. Peça ao administrador para desfazer.',
+    );
   }
 
   const atualizada = await prisma.tarefa.update({

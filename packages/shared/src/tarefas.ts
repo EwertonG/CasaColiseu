@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dataIsoValida } from './datas';
+import { dataIsoValida, hojeSaoPaulo, semanaDe } from './datas';
 
 export const STATUS_TAREFA = ['PENDENTE', 'FEITA'] as const;
 export type StatusTarefa = (typeof STATUS_TAREFA)[number];
@@ -21,6 +21,10 @@ export const tarefaSchema = z.object({
 export const statusTarefaSchema = z.object({
   feita: z.boolean({ error: 'Informe se a tarefa está feita.' }),
 });
+
+export function podeDesfazerTarefa(prazo: string, hoje = hojeSaoPaulo()) {
+  return hoje <= semanaDe(prazo).fim;
+}
 
 export type TarefaInput = z.input<typeof tarefaSchema>;
 
