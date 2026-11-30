@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { hojeSaoPaulo, segundaDaSemana, somarDias, type Tarefa } from '@casacoliseu/shared';
+import {
+  hojeSaoPaulo,
+  podeDesfazerTarefa,
+  segundaDaSemana,
+  somarDias,
+  type Tarefa,
+} from '@casacoliseu/shared';
 import { Badge, Button, Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { iconesAcao } from '../../lib/icones';
 import { diaMes, rotuloPrazo } from '../../lib/datas';
@@ -65,7 +71,7 @@ export function TarefasPage() {
                 <MinhaTarefa
                   key={tarefa.id}
                   tarefa={tarefa}
-                  podeDesfazer={ehAdmin}
+                  podeDesfazer={ehAdmin || podeDesfazerTarefa(tarefa.prazo)}
                   aoEditar={editar}
                 />
               ))}
