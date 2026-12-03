@@ -29,7 +29,8 @@ export function ComprasPage() {
   };
 
   const lista = itens ?? [];
-  const faltando = lista.filter((i) => i.emFalta).length;
+  const emFaltaLista = lista.filter((i) => i.emFalta);
+  const faltando = emFaltaLista.length;
 
   return (
     <div className="space-y-6">
@@ -52,45 +53,54 @@ export function ComprasPage() {
         </p>
       )}
 
-      <Card>
-        <CardHeader
-          titulo="Itens da casa"
-          lateral={itens ? plural(lista.length, 'item', 'itens') : undefined}
+      <div className="grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
+        <Card>
+          <CardHeader
+            titulo="Itens da casa"
+            lateral={itens ? plural(lista.length, 'item', 'itens') : undefined}
+          />
+
+          {isPending && <p className="py-6 text-texto-suave">Carregando itens...</p>}
+
+          {error && (
+            <div className="flex items-center gap-3 py-6 text-perigo">
+              <p>{error.message}</p>
+              <Button variante="secundario" tamanho="sm" onClick={() => refetch()}>
+                Tentar de novo
+              </Button>
+            </div>
+          )}
+
+          {itens && lista.length === 0 && (
+            <p className="border-t border-borda py-6 text-texto-suave">
+              Nenhum item cadastrado na lista da casa ainda.
+            </p>
+          )}
+
+          {itens && lista.length > 0 && (
+            <ul className="divide-y divide-borda border-t border-borda">
+              {lista.map((item) => (
+                <LinhaItemCasa
+                  key={item.id}
+                  item={item}
+                  ehAdmin={ehAdmin}
+                  ocupado={alternar.isPending && alternar.variables?.id === item.id}
+                  aoAlternar={() => alternar.mutate({ id: item.id, emFalta: !item.emFalta })}
+                  aoEditar={() => setModal({ tipo: 'editar', item })}
+                  aoExcluir={() => setModal({ tipo: 'excluir', item })}
+                />
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <CardProximoMercado
+          itensEmFalta={emFaltaLista}
+          carregando={isPending}
+          itemOcupadoId={alternar.isPending ? alternar.variables?.id : undefined}
+          aoMarcarComprado={(id) => alternar.mutate({ id, emFalta: false })}
         />
-
-        {isPending && <p className="py-6 text-texto-suave">Carregando itens...</p>}
-
-        {error && (
-          <div className="flex items-center gap-3 py-6 text-perigo">
-            <p>{error.message}</p>
-            <Button variante="secundario" tamanho="sm" onClick={() => refetch()}>
-              Tentar de novo
-            </Button>
-          </div>
-        )}
-
-        {itens && lista.length === 0 && (
-          <p className="border-t border-borda py-6 text-texto-suave">
-            Nenhum item cadastrado na lista da casa ainda.
-          </p>
-        )}
-
-        {itens && lista.length > 0 && (
-          <ul className="divide-y divide-borda border-t border-borda">
-            {lista.map((item) => (
-              <LinhaItemCasa
-                key={item.id}
-                item={item}
-                ehAdmin={ehAdmin}
-                ocupado={alternar.isPending && alternar.variables?.id === item.id}
-                aoAlternar={() => alternar.mutate({ id: item.id, emFalta: !item.emFalta })}
-                aoEditar={() => setModal({ tipo: 'editar', item })}
-                aoExcluir={() => setModal({ tipo: 'excluir', item })}
-              />
-            ))}
-          </ul>
-        )}
-      </Card>
+      </div>
 
       <Modal
         aberto={modal !== null}
@@ -201,5 +211,60 @@ function LinhaItemCasa({
         )}
       </div>
     </li>
+  );
+}
+
+type CardProximoMercadoProps = {
+  itensEmFalta: ItemCasa[];
+  carregando: boolean;
+  itemOcupadoId?: string;
+  aoMarcarComprado: (id: string) => void;
+};
+
+function CardProximoMercado({
+  itensEmFalta,
+  carregando,
+  itemOcupadoId,
+  aoMarcarComprado,
+}: CardProximoMercadoProps) {
+  const { concluir: Concluir } = iconesAcao;
+
+  return (
+    <Card>
+      <CardHeader
+        titulo="Para a próxima ida ao mercado"
+        lateral={carregando ? undefined : `${itensEmFalta.length} em falta`}
+      />
+
+      {carregando ? (
+        <p className="py-4 text-sm text-texto-suave">Carregando...</p>
+      ) : itensEmFalta.length === 0 ? (
+        <p className="border-t border-borda py-4 text-sm text-texto-suave">
+          Tudo em estoque! Nenhum item precisa ser comprado agora.
+        </p>
+      ) : (
+        <>
+          <ul className="divide-y divide-borda border-t border-borda">
+            {itensEmFalta.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="min-w-0 text-[15px] font-medium">{item.nome}</span>
+                <Button
+                  variante="secundario"
+                  tamanho="sm"
+                  disabled={itemOcupadoId === item.id}
+                  onClick={() => aoMarcarComprado(item.id)}
+                >
+                  <Concluir className="size-4" />
+                  Marcar comprado
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-sm text-texto-suave">
+            Ao marcar como comprado, o item volta para Em estoque para toda a casa.
+          </p>
+        </>
+      )}
+    </Card>
   );
 }
