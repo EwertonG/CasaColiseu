@@ -60,3 +60,7 @@ export async function limparMaquina() {
   await prisma.diaMaquina.deleteMany();
   await prisma.escalaPadrao.deleteMany();
 }
+
+export async function limparCompras() {
+  await prisma.itemCasa.deleteMany();
+}

@@ -10,6 +10,7 @@ import { moradoresRoutes } from './modules/moradores/moradores.routes';
 import { contasRoutes } from './modules/contas/contas.routes';
 import { notinhasRoutes } from './modules/notinhas/notinhas.routes';
 import { tarefasRoutes } from './modules/tarefas/tarefas.routes';
+import { comprasRoutes } from './modules/compras/compras.routes';
 import { rotaNaoEncontrada, tratarErros } from './middlewares/erros';
 
 export function createApp() {
@@ -35,6 +36,7 @@ export function createApp() {
   app.use('/contas', contasRoutes);
   app.use('/notinhas', notinhasRoutes);
   app.use('/tarefas', tarefasRoutes);
+  app.use('/compras', comprasRoutes);
 
   app.use(rotaNaoEncontrada);
   app.use(tratarErros);
