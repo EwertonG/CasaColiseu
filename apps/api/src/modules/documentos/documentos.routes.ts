@@ -1,9 +1,17 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
+import multer, { MulterError } from 'multer';
 import { z } from 'zod';
-import { criarPastaSchema, renomearPastaSchema } from '@casacoliseu/shared';
-import { requireAuth } from '../../middlewares/auth';
+import {
+  criarPastaSchema,
+  renomearPastaSchema,
+  TAMANHO_MAXIMO_DOCUMENTO,
+  uploadCamposSchema,
+} from '@casacoliseu/shared';
+import { HttpError } from '../../lib/http-error';
+import { requireAuth, usuarioLogado } from '../../middlewares/auth';
 import {
   criarPasta,
+  enviarDocumento,
   excluirPasta,
   listarConteudoPasta,
   listarDocumentosRecentes,
@@ -15,6 +23,29 @@ import {
 export const documentosRoutes = Router();
 
 documentosRoutes.use(requireAuth);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: TAMANHO_MAXIMO_DOCUMENTO },
+});
+
+const receberArquivo: RequestHandler = (req, res, next) => {
+  upload.single('arquivo')(req, res, (erro: unknown) => {
+    if (!erro) {
+      next();
+      return;
+    }
+    if (erro instanceof MulterError) {
+      const mensagem =
+        erro.code === 'LIMIT_FILE_SIZE'
+          ? 'O arquivo pode ter no máximo 15 MB.'
+          : 'Falha ao processar o arquivo enviado.';
+      next(new HttpError(400, mensagem));
+      return;
+    }
+    next(erro);
+  });
+};
 
 const consultaPastaSchema = z.object({
   pastaId: z
@@ -54,4 +85,10 @@ documentosRoutes.get('/recentes', async (_req, res) => {
 
 documentosRoutes.get('/historico', async (_req, res) => {
   res.json({ historico: await listarHistoricoDocumentos() });
+});
+
+documentosRoutes.post('/upload', receberArquivo, async (req, res) => {
+  const campos = uploadCamposSchema.parse(req.body ?? {});
+  const documento = await enviarDocumento(req.file, campos, usuarioLogado(req));
+  res.status(201).json({ documento });
 });

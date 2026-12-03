@@ -7,6 +7,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL não definida'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET precisa ter pelo menos 32 caracteres'),
   SESSAO_DIAS: z.coerce.number().int().positive().default(7),
+  UPLOAD_DIR: z.string().trim().min(1).default('uploads'),
 });
 
 const resultado = schema.safeParse(process.env);

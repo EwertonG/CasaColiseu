@@ -3,6 +3,22 @@ import { z } from 'zod';
 export const ACOES_DOCUMENTO = ['ENVIADO', 'RENOMEADO', 'MOVIDO', 'EXCLUIDO'] as const;
 export type AcaoDocumento = (typeof ACOES_DOCUMENTO)[number];
 
+export const TAMANHO_MAXIMO_DOCUMENTO = 15 * 1024 * 1024;
+
+export const TIPOS_ARQUIVO_PERMITIDOS = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'text/plain',
+  'text/csv',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
+
 const nomeTexto = z
   .string({ error: 'Informe o nome.' })
   .trim()

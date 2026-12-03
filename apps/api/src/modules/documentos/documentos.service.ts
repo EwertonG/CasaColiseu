@@ -1,20 +1,25 @@
-import type {
-  ConteudoPasta,
-  criarPastaSchema,
-  DocumentoItem,
-  HistoricoDocumentoItem,
-  ItemTrilhaPasta,
-  PastaItem,
-  PastaOpcao,
-  renomearPastaSchema,
+import {
+  TIPOS_ARQUIVO_PERMITIDOS,
+  type ConteudoPasta,
+  type criarPastaSchema,
+  type DocumentoItem,
+  type HistoricoDocumentoItem,
+  type ItemTrilhaPasta,
+  type PastaItem,
+  type PastaOpcao,
+  type renomearPastaSchema,
+  type uploadCamposSchema,
 } from '@casacoliseu/shared';
+import { parse } from 'node:path';
 import type { z } from 'zod';
-import type { Prisma } from '../../generated/prisma/client';
+import type { Prisma, User } from '../../generated/prisma/client';
 import { HttpError } from '../../lib/http-error';
 import { prisma } from '../../lib/prisma';
+import { storage } from './storage.service';
 
 type NovaPasta = z.output<typeof criarPastaSchema>;
 type EdicaoPasta = z.output<typeof renomearPastaSchema>;
+type CamposUpload = z.output<typeof uploadCamposSchema>;
 
 export const incluirDocumento = {
   enviadoPor: { select: { id: true, nome: true } },
@@ -227,4 +232,85 @@ export async function listarHistoricoDocumentos(): Promise<HistoricoDocumentoIte
     take: 50,
   });
   return registros.map(paraHistoricoItem);
+}
+
+type ArquivoRecebido = {
+  buffer: Buffer;
+  originalname: string;
+  mimetype: string;
+  size: number;
+};
+
+function normalizarNomeOriginal(nome: string): string {
+  const decodificado = Buffer.from(nome, 'latin1').toString('utf8');
+  return decodificado.includes('\uFFFD') ? nome : decodificado;
+}
+
+export async function enviarDocumento(
+  arquivo: ArquivoRecebido | undefined,
+  campos: CamposUpload,
+  usuario: User,
+): Promise<DocumentoItem> {
+  if (!arquivo) {
+    throw new HttpError(400, 'Selecione um arquivo para enviar.');
+  }
+  if (arquivo.size === 0) {
+    throw new HttpError(400, 'O arquivo enviado está vazio.');
+  }
+  if (!(TIPOS_ARQUIVO_PERMITIDOS as readonly string[]).includes(arquivo.mimetype)) {
+    throw new HttpError(
+      400,
+      'Tipo de arquivo não permitido. Envie PDF, imagem, texto ou documento Office.',
+    );
+  }
+
+  if (campos.pastaId) {
+    await buscarPasta(campos.pastaId);
+  }
+
+  const nomeOriginal = normalizarNomeOriginal(arquivo.originalname).trim() || 'arquivo';
+  const basePadrao = parse(nomeOriginal).name.trim() || nomeOriginal;
+  const nomeExibicao = (campos.nome ?? basePadrao).slice(0, 120);
+  const destinoTexto = await caminhoTextoPasta(campos.pastaId);
+
+  const caminhoArquivo = await storage.salvar({
+    buffer: arquivo.buffer,
+    nomeOriginal,
+    mimeType: arquivo.mimetype,
+  });
+
+  try {
+    const documento = await prisma.$transaction(async (tx) => {
+      const criado = await tx.documento.create({
+        data: {
+          nome: nomeExibicao,
+          nomeOriginal,
+          caminhoArquivo,
+          mimeType: arquivo.mimetype,
+          tamanho: arquivo.size,
+          pastaId: campos.pastaId,
+          enviadoPorId: usuario.id,
+        },
+        include: incluirDocumento,
+      });
+
+      await tx.historicoDocumento.create({
+        data: {
+          documentoId: criado.id,
+          nomeDocumento: criado.nome,
+          acao: 'ENVIADO',
+          valorNovo: destinoTexto,
+          detalhe: `Enviado em ${destinoTexto}`,
+          usuarioId: usuario.id,
+        },
+      });
+
+      return criado;
+    });
+
+    return paraDocumentoItem(documento);
+  } catch (erro) {
+    await storage.remover(caminhoArquivo);
+    throw erro;
+  }
 }
