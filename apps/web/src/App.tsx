@@ -8,6 +8,7 @@ import { MoradoresPage } from './modules/moradores/MoradoresPage';
 import { ContasPage } from './modules/contas/ContasPage';
 import { FechamentoPage } from './modules/contas/FechamentoPage';
 import { TarefasPage } from './modules/tarefas/TarefasPage';
+import { ComprasPage } from './modules/compras/ComprasPage';
 import { EmBreve } from './pages/EmBreve';
 import { AppLayout } from './components/layout/AppLayout';
 
@@ -28,7 +29,7 @@ const rotas: RouteObject[] = [
           { path: '/contas/:ano/:mes', element: <FechamentoPage /> },
           { path: '/maquina', element: <MaquinaPage /> },
           { path: '/tarefas', element: <TarefasPage /> },
-          { path: '/compras', element: <EmBreve titulo="Compras da casa" /> },
+          { path: '/compras', element: <ComprasPage /> },
           { path: '/documentos', element: <EmBreve titulo="Documentos" /> },
           {
             element: <RequireAdmin />,
