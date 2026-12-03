@@ -1,0 +1,230 @@
+import type {
+  ConteudoPasta,
+  criarPastaSchema,
+  DocumentoItem,
+  HistoricoDocumentoItem,
+  ItemTrilhaPasta,
+  PastaItem,
+  PastaOpcao,
+  renomearPastaSchema,
+} from '@casacoliseu/shared';
+import type { z } from 'zod';
+import type { Prisma } from '../../generated/prisma/client';
+import { HttpError } from '../../lib/http-error';
+import { prisma } from '../../lib/prisma';
+
+type NovaPasta = z.output<typeof criarPastaSchema>;
+type EdicaoPasta = z.output<typeof renomearPastaSchema>;
+
+export const incluirDocumento = {
+  enviadoPor: { select: { id: true, nome: true } },
+  pasta: { select: { id: true, nome: true } },
+} satisfies Prisma.DocumentoInclude;
+
+type DocumentoDoBanco = Prisma.DocumentoGetPayload<{ include: typeof incluirDocumento }>;
+
+const incluirPastaContagem = {
+  _count: { select: { subpastas: true, documentos: true } },
+} satisfies Prisma.PastaInclude;
+
+type PastaDoBanco = Prisma.PastaGetPayload<{ include: typeof incluirPastaContagem }>;
+
+export const incluirHistorico = {
+  usuario: { select: { id: true, nome: true } },
+} satisfies Prisma.HistoricoDocumentoInclude;
+
+type HistoricoDoBanco = Prisma.HistoricoDocumentoGetPayload<{ include: typeof incluirHistorico }>;
+
+export function paraDocumentoItem(doc: DocumentoDoBanco): DocumentoItem {
+  return {
+    id: doc.id,
+    nome: doc.nome,
+    nomeOriginal: doc.nomeOriginal,
+    mimeType: doc.mimeType,
+    tamanho: doc.tamanho,
+    pastaId: doc.pastaId,
+    pastaNome: doc.pasta?.nome ?? null,
+    enviadoPor: doc.enviadoPor,
+    createdAt: doc.createdAt.toISOString(),
+    updatedAt: doc.updatedAt.toISOString(),
+  };
+}
+
+function paraPastaItem(pasta: PastaDoBanco): PastaItem {
+  return {
+    id: pasta.id,
+    nome: pasta.nome,
+    pastaPaiId: pasta.pastaPaiId,
+    totalSubpastas: pasta._count.subpastas,
+    totalDocumentos: pasta._count.documentos,
+    createdAt: pasta.createdAt.toISOString(),
+  };
+}
+
+export function paraHistoricoItem(h: HistoricoDoBanco): HistoricoDocumentoItem {
+  return {
+    id: h.id,
+    documentoId: h.documentoId,
+    nomeDocumento: h.nomeDocumento,
+    acao: h.acao,
+    valorAnterior: h.valorAnterior,
+    valorNovo: h.valorNovo,
+    detalhe: h.detalhe,
+    usuario: h.usuario,
+    createdAt: h.createdAt.toISOString(),
+  };
+}
+
+export async function buscarPasta(id: string) {
+  const pasta = await prisma.pasta.findUnique({ where: { id } });
+  if (!pasta) throw new HttpError(404, 'Pasta não encontrada.');
+  return pasta;
+}
+
+export async function montarTrilhaPasta(pastaId: string | null): Promise<ItemTrilhaPasta[]> {
+  if (!pastaId) return [];
+  const todas = await prisma.pasta.findMany({
+    select: { id: true, nome: true, pastaPaiId: true },
+  });
+  const mapa = new Map(todas.map((p) => [p.id, p]));
+  const trilha: ItemTrilhaPasta[] = [];
+  const visitados = new Set<string>();
+  let atualId: string | null = pastaId;
+
+  while (atualId) {
+    if (visitados.has(atualId)) break;
+    visitados.add(atualId);
+    const nodo = mapa.get(atualId);
+    if (!nodo) throw new HttpError(404, 'Pasta não encontrada.');
+    trilha.unshift({ id: nodo.id, nome: nodo.nome });
+    atualId = nodo.pastaPaiId;
+  }
+
+  return trilha;
+}
+
+export async function caminhoTextoPasta(pastaId: string | null): Promise<string> {
+  if (!pastaId) return 'Raiz';
+  const trilha = await montarTrilhaPasta(pastaId);
+  return trilha.map((t) => t.nome).join(' / ');
+}
+
+async function garantirNomePastaUnico(nome: string, pastaPaiId: string | null, ignorarId?: string) {
+  const existente = await prisma.pasta.findFirst({
+    where: {
+      id: ignorarId ? { not: ignorarId } : undefined,
+      pastaPaiId,
+      nome: { equals: nome, mode: 'insensitive' },
+    },
+  });
+  if (existente) {
+    throw new HttpError(409, 'Já existe uma pasta com esse nome neste local.');
+  }
+}
+
+export async function listarConteudoPasta(pastaId: string | null): Promise<ConteudoPasta> {
+  const trilha = pastaId ? await montarTrilhaPasta(pastaId) : [];
+  const pastaAtual = trilha.at(-1) ?? null;
+
+  const [pastas, documentos] = await Promise.all([
+    prisma.pasta.findMany({
+      where: { pastaPaiId: pastaId },
+      include: incluirPastaContagem,
+      orderBy: { nome: 'asc' },
+    }),
+    prisma.documento.findMany({
+      where: { pastaId },
+      include: incluirDocumento,
+      orderBy: { createdAt: 'desc' },
+    }),
+  ]);
+
+  return {
+    pastaAtual,
+    trilha,
+    pastas: pastas.map(paraPastaItem),
+    documentos: documentos.map(paraDocumentoItem),
+  };
+}
+
+export async function listarTodasPastas(): Promise<PastaOpcao[]> {
+  const todas = await prisma.pasta.findMany({
+    select: { id: true, nome: true, pastaPaiId: true },
+    orderBy: { nome: 'asc' },
+  });
+  const mapa = new Map(todas.map((p) => [p.id, p]));
+
+  const opcoes: PastaOpcao[] = todas.map((p) => {
+    const partes: string[] = [];
+    const visitados = new Set<string>();
+    let atual: typeof p | undefined = p;
+    while (atual && !visitados.has(atual.id)) {
+      visitados.add(atual.id);
+      partes.unshift(atual.nome);
+      atual = atual.pastaPaiId ? mapa.get(atual.pastaPaiId) : undefined;
+    }
+    return {
+      id: p.id,
+      nome: p.nome,
+      pastaPaiId: p.pastaPaiId,
+      caminho: partes.join(' / '),
+    };
+  });
+
+  return opcoes.sort((a, b) => a.caminho.localeCompare(b.caminho, 'pt-BR'));
+}
+
+export async function criarPasta({ nome, pastaPaiId }: NovaPasta): Promise<PastaItem> {
+  if (pastaPaiId) await buscarPasta(pastaPaiId);
+  await garantirNomePastaUnico(nome, pastaPaiId);
+
+  const pasta = await prisma.pasta.create({
+    data: { nome, pastaPaiId },
+    include: incluirPastaContagem,
+  });
+  return paraPastaItem(pasta);
+}
+
+export async function renomearPasta(id: string, { nome }: EdicaoPasta): Promise<PastaItem> {
+  const atual = await buscarPasta(id);
+  await garantirNomePastaUnico(nome, atual.pastaPaiId, id);
+
+  const pasta = await prisma.pasta.update({
+    where: { id },
+    data: { nome },
+    include: incluirPastaContagem,
+  });
+  return paraPastaItem(pasta);
+}
+
+export async function excluirPasta(id: string): Promise<void> {
+  const pasta = await prisma.pasta.findUnique({
+    where: { id },
+    include: incluirPastaContagem,
+  });
+  if (!pasta) throw new HttpError(404, 'Pasta não encontrada.');
+
+  if (pasta._count.subpastas > 0 || pasta._count.documentos > 0) {
+    throw new HttpError(409, 'Não é possível excluir uma pasta que não está vazia.');
+  }
+
+  await prisma.pasta.delete({ where: { id } });
+}
+
+export async function listarDocumentosRecentes(): Promise<DocumentoItem[]> {
+  const documentos = await prisma.documento.findMany({
+    include: incluirDocumento,
+    orderBy: { createdAt: 'desc' },
+    take: 8,
+  });
+  return documentos.map(paraDocumentoItem);
+}
+
+export async function listarHistoricoDocumentos(): Promise<HistoricoDocumentoItem[]> {
+  const registros = await prisma.historicoDocumento.findMany({
+    include: incluirHistorico,
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+  return registros.map(paraHistoricoItem);
+}
