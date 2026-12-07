@@ -21,6 +21,7 @@ import {
   listarHistoricoDocumentos,
   listarTodasPastas,
   moverDocumento,
+  prepararDownloadDocumento,
   renomearDocumento,
   renomearPasta,
 } from './documentos.service';
@@ -96,6 +97,15 @@ documentosRoutes.post('/upload', receberArquivo, async (req, res) => {
   const campos = uploadCamposSchema.parse(req.body ?? {});
   const documento = await enviarDocumento(req.file, campos, usuarioLogado(req));
   res.status(201).json({ documento });
+});
+
+documentosRoutes.get('/:id/download', async (req, res, next) => {
+  const arquivo = await prepararDownloadDocumento(String(req.params.id));
+  res.setHeader('Content-Type', arquivo.mimeType);
+  res.setHeader('Content-Length', String(arquivo.tamanho));
+  res.setHeader('Content-Disposition', arquivo.contentDisposition);
+  arquivo.stream.on('error', next);
+  arquivo.stream.pipe(res);
 });
 
 documentosRoutes.patch('/:id/renomear', async (req, res) => {

@@ -12,7 +12,7 @@ import {
   type renomearPastaSchema,
   type uploadCamposSchema,
 } from '@casacoliseu/shared';
-import { parse } from 'node:path';
+import { extname, parse } from 'node:path';
 import type { z } from 'zod';
 import type { Prisma, User } from '../../generated/prisma/client';
 import { HttpError } from '../../lib/http-error';
@@ -438,4 +438,26 @@ export async function excluirDocumento(id: string, usuario: User): Promise<void>
   });
 
   await storage.remover(atual.caminhoArquivo);
+}
+
+export async function prepararDownloadDocumento(id: string) {
+  const doc = await buscarDocumento(id);
+  const existe = await storage.existe(doc.caminhoArquivo);
+  if (!existe) {
+    throw new HttpError(404, 'Arquivo não encontrado no armazenamento.');
+  }
+
+  const extOriginal = extname(doc.nomeOriginal);
+  const nomeComExt =
+    extOriginal && !doc.nome.toLowerCase().endsWith(extOriginal.toLowerCase())
+      ? `${doc.nome}${extOriginal}`
+      : doc.nome;
+  const fallbackAscii = nomeComExt.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
+
+  return {
+    stream: storage.abrirStream(doc.caminhoArquivo),
+    mimeType: doc.mimeType,
+    tamanho: doc.tamanho,
+    contentDisposition: `attachment; filename="${fallbackAscii}"; filename*=UTF-8''${encodeURIComponent(nomeComExt)}`,
+  };
 }
