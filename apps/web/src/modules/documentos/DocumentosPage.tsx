@@ -1,6 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { Download, FileText, Folder, FolderInput, Pencil, Trash2 } from 'lucide-react';
-import type { DocumentoItem, PastaItem, PastaOpcao } from '@casacoliseu/shared';
+import {
+  ChevronRight,
+  Download,
+  FileText,
+  Folder,
+  FolderInput,
+  FolderPlus,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
+import type { DocumentoItem, ItemTrilhaPasta, PastaItem, PastaOpcao } from '@casacoliseu/shared';
 import {
   Badge,
   Button,
@@ -11,10 +20,12 @@ import {
   Modal,
   Select,
 } from '../../components/ui';
+import { cn } from '../../lib/cn';
 import { useSessao } from '../auth/useSessao';
 import {
   baixarDocumento,
   useConteudoPasta,
+  useCriarPasta,
   useDocumentosRecentes,
   useExcluirDocumento,
   useExcluirPasta,
@@ -25,6 +36,7 @@ import {
 } from './api';
 
 type ModalDocumento =
+  | { tipo: 'novaPasta' }
   | { tipo: 'renomearDoc'; doc: DocumentoItem }
   | { tipo: 'moverDoc'; doc: DocumentoItem }
   | { tipo: 'excluirDoc'; doc: DocumentoItem }
@@ -61,6 +73,7 @@ export function DocumentosPage() {
 
   const pastas = conteudoQuery.data?.pastas ?? [];
   const documentos = conteudoQuery.data?.documentos ?? [];
+  const trilha = conteudoQuery.data?.trilha ?? [];
   const recentes = recentesQuery.data ?? [];
   const todasPastas = todasPastasQuery.data ?? [];
 
@@ -87,6 +100,12 @@ export function DocumentosPage() {
             Contratos, atas, comprovantes e arquivos importantes da república.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variante="secundario" onClick={() => setModal({ tipo: 'novaPasta' })}>
+            <FolderPlus className="size-4" />
+            Nova pasta
+          </Button>
+        </div>
       </header>
 
       {erroDownload && (
@@ -104,6 +123,12 @@ export function DocumentosPage() {
                 ? `${plural(pastas.length, 'pasta', 'pastas')} · ${plural(documentos.length, 'arquivo', 'arquivos')}`
                 : undefined
             }
+          />
+
+          <TrilhaNavegacao
+            trilha={trilha}
+            pastaAtualId={pastaAtualId}
+            aoNavegar={setPastaAtualId}
           />
 
           {conteudoQuery.isPending && (
@@ -255,20 +280,93 @@ export function DocumentosPage() {
         </Card>
       </div>
 
-      <ModalAcaoDocumento modal={modal} pastas={todasPastas} aoFechar={() => setModal(null)} />
+      <ModalAcaoDocumento
+        modal={modal}
+        pastas={todasPastas}
+        pastaAtualId={pastaAtualId}
+        caminhoAtual={
+          trilha.length > 0 ? trilha.map((t) => t.nome).join(' / ') : 'Documentos (raiz)'
+        }
+        aoFechar={() => setModal(null)}
+      />
     </div>
+  );
+}
+
+type TrilhaProps = {
+  trilha: ItemTrilhaPasta[];
+  pastaAtualId: string | null;
+  aoNavegar: (pastaId: string | null) => void;
+};
+
+function TrilhaNavegacao({ trilha, pastaAtualId, aoNavegar }: TrilhaProps) {
+  return (
+    <nav
+      aria-label="Localização atual"
+      className="mb-3 flex flex-wrap items-center gap-1 rounded-lg bg-creme/60 px-3 py-2 text-sm"
+    >
+      <button
+        type="button"
+        aria-current={pastaAtualId === null ? 'page' : undefined}
+        onClick={() => aoNavegar(null)}
+        className={cn(
+          'rounded px-1.5 py-0.5 transition hover:bg-creme-escuro',
+          pastaAtualId === null ? 'font-semibold text-tinta' : 'text-texto-suave hover:text-tinta',
+        )}
+      >
+        Documentos
+      </button>
+
+      {trilha.map((item, idx) => {
+        const ehUltimo = idx === trilha.length - 1;
+        return (
+          <span key={item.id} className="inline-flex items-center gap-1">
+            <ChevronRight className="size-4 text-texto-suave" aria-hidden />
+            <button
+              type="button"
+              aria-current={ehUltimo ? 'page' : undefined}
+              onClick={() => aoNavegar(item.id)}
+              className={cn(
+                'rounded px-1.5 py-0.5 transition hover:bg-creme-escuro',
+                ehUltimo ? 'font-semibold text-tinta' : 'text-texto-suave hover:text-tinta',
+              )}
+            >
+              {item.nome}
+            </button>
+          </span>
+        );
+      })}
+    </nav>
   );
 }
 
 type ModalAcaoProps = {
   modal: ModalDocumento;
   pastas: PastaOpcao[];
+  pastaAtualId: string | null;
+  caminhoAtual: string;
   aoFechar: () => void;
 };
 
-function ModalAcaoDocumento({ modal, pastas, aoFechar }: ModalAcaoProps) {
+function ModalAcaoDocumento({
+  modal,
+  pastas,
+  pastaAtualId,
+  caminhoAtual,
+  aoFechar,
+}: ModalAcaoProps) {
   if (!modal) return null;
 
+  if (modal.tipo === 'novaPasta') {
+    return (
+      <ModalNovaPasta
+        key={pastaAtualId ?? 'raiz'}
+        pastaPaiId={pastaAtualId}
+        caminhoAtual={caminhoAtual}
+        aoFechar={aoFechar}
+      />
+    );
+  }
   if (modal.tipo === 'renomearDoc') {
     return <ModalRenomearDoc key={modal.doc.id} doc={modal.doc} aoFechar={aoFechar} />;
   }
@@ -282,6 +380,51 @@ function ModalAcaoDocumento({ modal, pastas, aoFechar }: ModalAcaoProps) {
     return <ModalRenomearPasta key={modal.pasta.id} pasta={modal.pasta} aoFechar={aoFechar} />;
   }
   return <ModalExcluirPasta key={modal.pasta.id} pasta={modal.pasta} aoFechar={aoFechar} />;
+}
+
+function ModalNovaPasta({
+  pastaPaiId,
+  caminhoAtual,
+  aoFechar,
+}: {
+  pastaPaiId: string | null;
+  caminhoAtual: string;
+  aoFechar: () => void;
+}) {
+  const [nome, setNome] = useState('');
+  const criar = useCriarPasta();
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    criar.mutate({ nome, pastaPaiId }, { onSuccess: aoFechar });
+  };
+
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="Nova pasta" descricao={`Local: ${caminhoAtual}`}>
+      <form onSubmit={enviar} className="flex flex-col gap-4">
+        <Input
+          id="nova-pasta-nome"
+          label="Nome da pasta"
+          placeholder="ex.: Atas, 2026, Dezembro"
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+        />
+        {criar.error && (
+          <p role="alert" className="rounded-lg bg-perigo-claro px-3 py-2 text-sm text-perigo">
+            {criar.error.message}
+          </p>
+        )}
+        <div className="mt-2 flex justify-end gap-3">
+          <Button variante="secundario" onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={!nome.trim() || criar.isPending}>
+            {criar.isPending ? 'Criando...' : 'Criar pasta'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
 }
 
 function ModalRenomearDoc({ doc, aoFechar }: { doc: DocumentoItem; aoFechar: () => void }) {
