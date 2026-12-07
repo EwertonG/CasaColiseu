@@ -8,6 +8,7 @@ import {
   FolderPlus,
   Pencil,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type { DocumentoItem, ItemTrilhaPasta, PastaItem, PastaOpcao } from '@casacoliseu/shared';
 import {
@@ -34,8 +35,10 @@ import {
   useRenomearPasta,
   useTodasPastas,
 } from './api';
+import { ModalEnviarDocumento } from './ModalEnviarDocumento';
 
 type ModalDocumento =
+  | { tipo: 'upload' }
   | { tipo: 'novaPasta' }
   | { tipo: 'renomearDoc'; doc: DocumentoItem }
   | { tipo: 'moverDoc'; doc: DocumentoItem }
@@ -104,6 +107,10 @@ export function DocumentosPage() {
           <Button variante="secundario" onClick={() => setModal({ tipo: 'novaPasta' })}>
             <FolderPlus className="size-4" />
             Nova pasta
+          </Button>
+          <Button onClick={() => setModal({ tipo: 'upload' })}>
+            <Upload className="size-4" />
+            Enviar documento
           </Button>
         </div>
       </header>
@@ -357,6 +364,16 @@ function ModalAcaoDocumento({
 }: ModalAcaoProps) {
   if (!modal) return null;
 
+  if (modal.tipo === 'upload') {
+    return (
+      <ModalEnviarDocumento
+        key={pastaAtualId ?? 'raiz'}
+        pastaAtualId={pastaAtualId}
+        pastas={pastas}
+        aoFechar={aoFechar}
+      />
+    );
+  }
   if (modal.tipo === 'novaPasta') {
     return (
       <ModalNovaPasta

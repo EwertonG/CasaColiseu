@@ -99,6 +99,54 @@ export function useExcluirDocumento() {
   });
 }
 
+export type EnviarDocumentoInput = {
+  arquivo: File;
+  nome?: string;
+  pastaId?: string | null;
+};
+
+async function enviarFormData(
+  entrada: EnviarDocumentoInput,
+): Promise<{ documento: DocumentoItem }> {
+  const form = new FormData();
+  form.append('arquivo', entrada.arquivo);
+  if (entrada.nome?.trim()) {
+    form.append('nome', entrada.nome.trim());
+  }
+  if (entrada.pastaId) {
+    form.append('pastaId', entrada.pastaId);
+  }
+
+  let res: Response;
+  try {
+    res = await fetch('/api/documentos/upload', {
+      method: 'POST',
+      credentials: 'include',
+      body: form,
+    });
+  } catch {
+    throw new ApiError(0, 'Não foi possível falar com o servidor. Verifique sua conexão.');
+  }
+
+  const dados = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      dados?.erro ?? 'Não foi possível enviar o documento.',
+      dados?.campos ?? [],
+    );
+  }
+  return dados as { documento: DocumentoItem };
+}
+
+export function useEnviarDocumento() {
+  const atualizar = useAtualizarDocumentos();
+  return useMutation({
+    mutationFn: enviarFormData,
+    onSuccess: atualizar,
+  });
+}
+
 export async function baixarDocumento(doc: DocumentoItem): Promise<void> {
   let res: Response;
   try {
