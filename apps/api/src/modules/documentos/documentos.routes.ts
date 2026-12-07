@@ -3,6 +3,8 @@ import multer, { MulterError } from 'multer';
 import { z } from 'zod';
 import {
   criarPastaSchema,
+  moverDocumentoSchema,
+  renomearDocumentoSchema,
   renomearPastaSchema,
   TAMANHO_MAXIMO_DOCUMENTO,
   uploadCamposSchema,
@@ -12,11 +14,14 @@ import { requireAuth, usuarioLogado } from '../../middlewares/auth';
 import {
   criarPasta,
   enviarDocumento,
+  excluirDocumento,
   excluirPasta,
   listarConteudoPasta,
   listarDocumentosRecentes,
   listarHistoricoDocumentos,
   listarTodasPastas,
+  moverDocumento,
+  renomearDocumento,
   renomearPasta,
 } from './documentos.service';
 
@@ -91,4 +96,21 @@ documentosRoutes.post('/upload', receberArquivo, async (req, res) => {
   const campos = uploadCamposSchema.parse(req.body ?? {});
   const documento = await enviarDocumento(req.file, campos, usuarioLogado(req));
   res.status(201).json({ documento });
+});
+
+documentosRoutes.patch('/:id/renomear', async (req, res) => {
+  const dados = renomearDocumentoSchema.parse(req.body);
+  const documento = await renomearDocumento(String(req.params.id), dados, usuarioLogado(req));
+  res.json({ documento });
+});
+
+documentosRoutes.patch('/:id/mover', async (req, res) => {
+  const dados = moverDocumentoSchema.parse(req.body);
+  const documento = await moverDocumento(String(req.params.id), dados, usuarioLogado(req));
+  res.json({ documento });
+});
+
+documentosRoutes.delete('/:id', async (req, res) => {
+  await excluirDocumento(String(req.params.id), usuarioLogado(req));
+  res.status(204).end();
 });

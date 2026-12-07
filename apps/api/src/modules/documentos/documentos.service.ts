@@ -5,8 +5,10 @@ import {
   type DocumentoItem,
   type HistoricoDocumentoItem,
   type ItemTrilhaPasta,
+  type moverDocumentoSchema,
   type PastaItem,
   type PastaOpcao,
+  type renomearDocumentoSchema,
   type renomearPastaSchema,
   type uploadCamposSchema,
 } from '@casacoliseu/shared';
@@ -20,6 +22,8 @@ import { storage } from './storage.service';
 type NovaPasta = z.output<typeof criarPastaSchema>;
 type EdicaoPasta = z.output<typeof renomearPastaSchema>;
 type CamposUpload = z.output<typeof uploadCamposSchema>;
+type RenomearDocumento = z.output<typeof renomearDocumentoSchema>;
+type MoverDocumento = z.output<typeof moverDocumentoSchema>;
 
 export const incluirDocumento = {
   enviadoPor: { select: { id: true, nome: true } },
@@ -313,4 +317,125 @@ export async function enviarDocumento(
     await storage.remover(caminhoArquivo);
     throw erro;
   }
+}
+
+export async function buscarDocumento(id: string) {
+  const doc = await prisma.documento.findUnique({
+    where: { id },
+    include: incluirDocumento,
+  });
+  if (!doc) throw new HttpError(404, 'Documento não encontrado.');
+  return doc;
+}
+
+function garantirPermissaoDocumento(enviadoPorId: string, usuario: User) {
+  if (usuario.perfil !== 'ADMIN' && enviadoPorId !== usuario.id) {
+    throw new HttpError(403, 'Só quem enviou o documento ou o administrador pode fazer isso.');
+  }
+}
+
+export async function renomearDocumento(
+  id: string,
+  { nome }: RenomearDocumento,
+  usuario: User,
+): Promise<DocumentoItem> {
+  const atual = await buscarDocumento(id);
+  garantirPermissaoDocumento(atual.enviadoPorId, usuario);
+
+  if (atual.nome === nome) {
+    return paraDocumentoItem(atual);
+  }
+
+  const atualizado = await prisma.$transaction(async (tx) => {
+    const doc = await tx.documento.update({
+      where: { id },
+      data: { nome },
+      include: incluirDocumento,
+    });
+
+    await tx.historicoDocumento.create({
+      data: {
+        documentoId: doc.id,
+        nomeDocumento: doc.nome,
+        acao: 'RENOMEADO',
+        valorAnterior: atual.nome,
+        valorNovo: nome,
+        detalhe: `De "${atual.nome}" para "${nome}"`,
+        usuarioId: usuario.id,
+      },
+    });
+
+    return doc;
+  });
+
+  return paraDocumentoItem(atualizado);
+}
+
+export async function moverDocumento(
+  id: string,
+  { pastaId }: MoverDocumento,
+  usuario: User,
+): Promise<DocumentoItem> {
+  const atual = await buscarDocumento(id);
+  garantirPermissaoDocumento(atual.enviadoPorId, usuario);
+
+  if (pastaId) {
+    await buscarPasta(pastaId);
+  }
+
+  if (atual.pastaId === pastaId) {
+    return paraDocumentoItem(atual);
+  }
+
+  const [origemTexto, destinoTexto] = await Promise.all([
+    caminhoTextoPasta(atual.pastaId),
+    caminhoTextoPasta(pastaId),
+  ]);
+
+  const atualizado = await prisma.$transaction(async (tx) => {
+    const doc = await tx.documento.update({
+      where: { id },
+      data: { pastaId },
+      include: incluirDocumento,
+    });
+
+    await tx.historicoDocumento.create({
+      data: {
+        documentoId: doc.id,
+        nomeDocumento: doc.nome,
+        acao: 'MOVIDO',
+        valorAnterior: origemTexto,
+        valorNovo: destinoTexto,
+        detalhe: `De ${origemTexto} para ${destinoTexto}`,
+        usuarioId: usuario.id,
+      },
+    });
+
+    return doc;
+  });
+
+  return paraDocumentoItem(atualizado);
+}
+
+export async function excluirDocumento(id: string, usuario: User): Promise<void> {
+  const atual = await buscarDocumento(id);
+  garantirPermissaoDocumento(atual.enviadoPorId, usuario);
+  const origemTexto = await caminhoTextoPasta(atual.pastaId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.historicoDocumento.create({
+      data: {
+        documentoId: null,
+        nomeDocumento: atual.nome,
+        acao: 'EXCLUIDO',
+        valorAnterior: origemTexto,
+        detalhe: `Excluído de ${origemTexto}`,
+        usuarioId: usuario.id,
+      },
+    });
+
+    await tx.documento.delete({ where: { id } });
+  });
+
+  await storage.remover(atual.caminhoArquivo);
 }
