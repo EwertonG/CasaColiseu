@@ -293,6 +293,8 @@ model HistoricoDocumento {
 
   @@index([createdAt])
   @@map("historico_documentos")
+}
+
 model RodizioTarefa {
   id         String @id @default(cuid())
   titulo     String
