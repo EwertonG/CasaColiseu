@@ -1,5 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { SemanaTarefas, Tarefa, TarefaInput } from '@casacoliseu/shared';
+import type {
+  ConfigRodizio,
+  RodizioInput,
+  SemanaTarefas,
+  Tarefa,
+  TarefaInput,
+} from '@casacoliseu/shared';
 import { api } from '../../lib/api';
 
 const CHAVE = ['tarefas'] as const;
@@ -42,6 +48,23 @@ export function useExcluirTarefa() {
   const atualizar = useAtualizarTarefas();
   return useMutation({
     mutationFn: (id: string) => api<void>(`/tarefas/${id}`, { method: 'DELETE' }),
+    onSuccess: atualizar,
+  });
+}
+
+export function useRodizio(habilitado: boolean) {
+  return useQuery({
+    queryKey: [...CHAVE, 'rodizio'],
+    queryFn: () => api<ConfigRodizio>('/tarefas/rodizio'),
+    enabled: habilitado,
+  });
+}
+
+export function useSalvarRodizio() {
+  const atualizar = useAtualizarTarefas();
+  return useMutation({
+    mutationFn: (dados: RodizioInput) =>
+      api<ConfigRodizio>('/tarefas/rodizio', { method: 'PUT', body: dados }),
     onSuccess: atualizar,
   });
 }
