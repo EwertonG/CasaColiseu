@@ -71,6 +71,11 @@ export async function editarMorador(
   return paraMorador(usuario);
 }
 
+export async function redefinirSenha(id: string, senha: string): Promise<void> {
+  await buscarMorador(id);
+  await prisma.user.update({ where: { id }, data: { senhaHash: await bcrypt.hash(senha, 10) } });
+}
+
 export async function alterarStatus(
   id: string,
   ativo: boolean,
