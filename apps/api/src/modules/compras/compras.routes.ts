@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { itemCasaSchema, statusItemCasaSchema } from '@casacoliseu/shared';
+import { itemCasaSchema, quantidadeItemCasaSchema } from '@casacoliseu/shared';
 import { requireAdmin, requireAuth } from '../../middlewares/auth';
 import {
-  alternarStatusItem,
+  ajustarQuantidade,
   criarItem,
   editarItem,
   excluirItem,
@@ -17,7 +17,7 @@ comprasRoutes.get('/', async (_req, res) => {
   res.json({ itens: await listarItens() });
 });
 
-comprasRoutes.post('/', requireAdmin, async (req, res) => {
+comprasRoutes.post('/', async (req, res) => {
   const dados = itemCasaSchema.parse(req.body);
   res.status(201).json({ item: await criarItem(dados) });
 });
@@ -32,7 +32,7 @@ comprasRoutes.delete('/:id', requireAdmin, async (req, res) => {
   res.status(204).end();
 });
 
-comprasRoutes.patch('/:id/status', async (req, res) => {
-  const { emFalta } = statusItemCasaSchema.parse(req.body ?? {});
-  res.json({ item: await alternarStatusItem(String(req.params.id), emFalta) });
+comprasRoutes.patch('/:id/quantidade', async (req, res) => {
+  const { quantidade } = quantidadeItemCasaSchema.parse(req.body ?? {});
+  res.json({ item: await ajustarQuantidade(String(req.params.id), quantidade) });
 });

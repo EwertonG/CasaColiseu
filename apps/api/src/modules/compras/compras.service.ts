@@ -10,7 +10,11 @@ function paraItemCasa(item: ItemCasaBanco): ItemCasa {
   return {
     id: item.id,
     nome: item.nome,
-    emFalta: item.emFalta,
+    quantidade: item.quantidade,
+    unidade: item.unidade,
+    minimo: item.minimo,
+    emFalta: item.quantidade === 0,
+    acabando: item.quantidade > 0 && item.quantidade < item.minimo,
   };
 }
 
@@ -33,22 +37,21 @@ async function garantirNomeUnico(nome: string, ignorarId?: string) {
 }
 
 export async function listarItens(): Promise<ItemCasa[]> {
-  const itens = await prisma.itemCasa.findMany({
-    orderBy: [{ emFalta: 'desc' }, { nome: 'asc' }],
-  });
-  return itens.map(paraItemCasa);
+  const itens = await prisma.itemCasa.findMany({ orderBy: { nome: 'asc' } });
+  const prioridade = (i: ItemCasa) => (i.emFalta ? 0 : i.acabando ? 1 : 2);
+  return itens.map(paraItemCasa).sort((a, b) => prioridade(a) - prioridade(b));
 }
 
-export async function criarItem({ nome }: DadosItem): Promise<ItemCasa> {
-  await garantirNomeUnico(nome);
-  const item = await prisma.itemCasa.create({ data: { nome } });
+export async function criarItem(dados: DadosItem): Promise<ItemCasa> {
+  await garantirNomeUnico(dados.nome);
+  const item = await prisma.itemCasa.create({ data: dados });
   return paraItemCasa(item);
 }
 
-export async function editarItem(id: string, { nome }: DadosItem): Promise<ItemCasa> {
+export async function editarItem(id: string, dados: DadosItem): Promise<ItemCasa> {
   await buscarItem(id);
-  await garantirNomeUnico(nome, id);
-  const item = await prisma.itemCasa.update({ where: { id }, data: { nome } });
+  await garantirNomeUnico(dados.nome, id);
+  const item = await prisma.itemCasa.update({ where: { id }, data: dados });
   return paraItemCasa(item);
 }
 
@@ -57,11 +60,8 @@ export async function excluirItem(id: string): Promise<void> {
   await prisma.itemCasa.delete({ where: { id } });
 }
 
-export async function alternarStatusItem(id: string, emFalta?: boolean): Promise<ItemCasa> {
-  const atual = await buscarItem(id);
-  const item = await prisma.itemCasa.update({
-    where: { id },
-    data: { emFalta: emFalta ?? !atual.emFalta },
-  });
+export async function ajustarQuantidade(id: string, quantidade: number): Promise<ItemCasa> {
+  await buscarItem(id);
+  const item = await prisma.itemCasa.update({ where: { id }, data: { quantidade } });
   return paraItemCasa(item);
 }

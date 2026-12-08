@@ -36,13 +36,13 @@ export function useExcluirItemCasa() {
   });
 }
 
-export function useAlternarStatusItem() {
+export function useAjustarQuantidade() {
   const atualizar = useAtualizarCompras();
   return useMutation({
-    mutationFn: ({ id, emFalta }: { id: string; emFalta?: boolean }) =>
-      api<{ item: ItemCasa }>(`/compras/${id}/status`, {
+    mutationFn: ({ id, quantidade }: { id: string; quantidade: number }) =>
+      api<{ item: ItemCasa }>(`/compras/${id}/quantidade`, {
         method: 'PATCH',
-        body: emFalta === undefined ? {} : { emFalta },
+        body: { quantidade },
       }),
     onSuccess: atualizar,
   });
