@@ -45,7 +45,7 @@ export function ComprasPage() {
             qualquer morador atualiza a quantidade quando usar ou comprar.
           </p>
         </div>
-        {ehAdmin && <Button onClick={() => setModal({ tipo: 'novo' })}>Adicionar item</Button>}
+        <Button onClick={() => setModal({ tipo: 'novo' })}>Adicionar item</Button>
       </header>
 
       {ajustar.error && (
