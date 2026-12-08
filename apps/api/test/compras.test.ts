@@ -40,7 +40,7 @@ describe('permissões de compras', () => {
     expect(respostas.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
   });
 
-  it('barra morador comum no CRUD (POST, PUT, DELETE)', async () => {
+  it('permite ao morador cadastrar, mas barra edição e exclusão', async () => {
     const criado = await request(app)
       .post('/compras')
       .set('Cookie', cookieAdmin)
@@ -53,7 +53,7 @@ describe('permissões de compras', () => {
       request(app).delete(`/compras/${id}`).set('Cookie', cookieMorador),
     ]);
 
-    expect([resPost.status, resPut.status, resDelete.status]).toEqual([403, 403, 403]);
+    expect([resPost.status, resPut.status, resDelete.status]).toEqual([201, 403, 403]);
   });
 });
 
