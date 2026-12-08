@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Minus, Plus, Trash2 } from 'lucide-react';
 import type { ItemCasa } from '@casacoliseu/shared';
 import { Badge, Button, Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { iconesAcao } from '../../lib/icones';
 import { useSessao } from '../auth/useSessao';
-import { useAlternarStatusItem, useExcluirItemCasa, useItensCompras } from './api';
+import { useAjustarQuantidade, useExcluirItemCasa, useItensCompras } from './api';
 import { FormItemCasa } from './FormItemCasa';
 
 type ModalAberto =
@@ -20,7 +20,7 @@ function plural(n: number, singular: string, pluralTexto: string) {
 export function ComprasPage() {
   const { ehAdmin } = useSessao();
   const { data: itens, isPending, error, refetch } = useItensCompras();
-  const alternar = useAlternarStatusItem();
+  const ajustar = useAjustarQuantidade();
   const excluir = useExcluirItemCasa();
   const [modal, setModal] = useState<ModalAberto>(null);
   const fecharModal = () => {
@@ -31,6 +31,7 @@ export function ComprasPage() {
   const lista = itens ?? [];
   const emFaltaLista = lista.filter((i) => i.emFalta);
   const faltando = emFaltaLista.length;
+  const acabando = lista.filter((i) => i.acabando).length;
 
   return (
     <div className="space-y-6">
@@ -39,17 +40,17 @@ export function ComprasPage() {
           <h1 className="font-sans text-3xl font-semibold">Compras da casa</h1>
           <p className="mt-1 text-texto-suave">
             {itens
-              ? `${plural(faltando, 'item em falta', 'itens em falta')} de ${plural(lista.length, 'cadastrado', 'cadastrados')} · `
+              ? `${plural(faltando, 'item em falta', 'itens em falta')} · ${acabando} acabando · `
               : ''}
-            qualquer morador pode avisar quando acabar.
+            qualquer morador atualiza a quantidade quando usar ou comprar.
           </p>
         </div>
         {ehAdmin && <Button onClick={() => setModal({ tipo: 'novo' })}>Adicionar item</Button>}
       </header>
 
-      {alternar.error && (
+      {ajustar.error && (
         <p role="alert" className="rounded-lg bg-perigo-claro px-3 py-2 text-sm text-perigo">
-          {alternar.error.message}
+          {ajustar.error.message}
         </p>
       )}
 
@@ -84,8 +85,8 @@ export function ComprasPage() {
                   key={item.id}
                   item={item}
                   ehAdmin={ehAdmin}
-                  ocupado={alternar.isPending && alternar.variables?.id === item.id}
-                  aoAlternar={() => alternar.mutate({ id: item.id, emFalta: !item.emFalta })}
+                  ocupado={ajustar.isPending && ajustar.variables?.id === item.id}
+                  aoAjustar={(quantidade) => ajustar.mutate({ id: item.id, quantidade })}
                   aoEditar={() => setModal({ tipo: 'editar', item })}
                   aoExcluir={() => setModal({ tipo: 'excluir', item })}
                 />
@@ -97,8 +98,10 @@ export function ComprasPage() {
         <CardProximoMercado
           itensEmFalta={emFaltaLista}
           carregando={isPending}
-          itemOcupadoId={alternar.isPending ? alternar.variables?.id : undefined}
-          aoMarcarComprado={(id) => alternar.mutate({ id, emFalta: false })}
+          itemOcupadoId={ajustar.isPending ? ajustar.variables?.id : undefined}
+          aoMarcarComprado={(item) =>
+            ajustar.mutate({ id: item.id, quantidade: Math.max(item.minimo, 1) })
+          }
         />
       </div>
 
@@ -154,7 +157,7 @@ type LinhaItemCasaProps = {
   item: ItemCasa;
   ehAdmin: boolean;
   ocupado: boolean;
-  aoAlternar: () => void;
+  aoAjustar: (quantidade: number) => void;
   aoEditar: () => void;
   aoExcluir: () => void;
 };
@@ -163,41 +166,47 @@ function LinhaItemCasa({
   item,
   ehAdmin,
   ocupado,
-  aoAlternar,
+  aoAjustar,
   aoEditar,
   aoExcluir,
 }: LinhaItemCasaProps) {
-  const { avisar: Avisar, concluir: Concluir, editar: Editar } = iconesAcao;
+  const { editar: Editar } = iconesAcao;
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <p className="min-w-0 text-[15px] font-medium">{item.nome}</p>
+      <div className="min-w-0">
+        <p className="text-[15px] font-medium">{item.nome}</p>
+        <p className="text-sm text-texto-suave">
+          {item.quantidade} {item.unidade} · mínimo {item.minimo}
+        </p>
+      </div>
 
       <div className="flex shrink-0 items-center gap-2">
         {item.emFalta ? (
           <Badge tom="perigo">Em falta</Badge>
+        ) : item.acabando ? (
+          <Badge tom="aviso">Acabando</Badge>
         ) : (
           <Badge tom="sucesso">Em estoque</Badge>
         )}
 
-        {item.emFalta ? (
-          <IconButton
-            rotulo={`Marcar "${item.nome}" em estoque`}
-            variante="escuro"
-            disabled={ocupado}
-            onClick={aoAlternar}
-          >
-            <Concluir />
-          </IconButton>
-        ) : (
-          <IconButton
-            rotulo={`Avisar que "${item.nome}" está em falta`}
-            disabled={ocupado}
-            onClick={aoAlternar}
-          >
-            <Avisar />
-          </IconButton>
-        )}
+        <IconButton
+          rotulo={`Diminuir a quantidade de "${item.nome}"`}
+          disabled={ocupado || item.quantidade === 0}
+          onClick={() => aoAjustar(item.quantidade - 1)}
+        >
+          <Minus />
+        </IconButton>
+        <span className="w-8 text-center text-[15px] font-semibold tabular-nums">
+          {item.quantidade}
+        </span>
+        <IconButton
+          rotulo={`Aumentar a quantidade de "${item.nome}"`}
+          disabled={ocupado || item.quantidade >= 9999}
+          onClick={() => aoAjustar(item.quantidade + 1)}
+        >
+          <Plus />
+        </IconButton>
 
         {ehAdmin && (
           <>
@@ -218,7 +227,7 @@ type CardProximoMercadoProps = {
   itensEmFalta: ItemCasa[];
   carregando: boolean;
   itemOcupadoId?: string;
-  aoMarcarComprado: (id: string) => void;
+  aoMarcarComprado: (item: ItemCasa) => void;
 };
 
 function CardProximoMercado({
@@ -252,7 +261,7 @@ function CardProximoMercado({
                   variante="secundario"
                   tamanho="sm"
                   disabled={itemOcupadoId === item.id}
-                  onClick={() => aoMarcarComprado(item.id)}
+                  onClick={() => aoMarcarComprado(item)}
                 >
                   <Concluir className="size-4" />
                   Marcar comprado
@@ -261,7 +270,8 @@ function CardProximoMercado({
             ))}
           </ul>
           <p className="mt-4 text-sm text-texto-suave">
-            Ao marcar como comprado, o item volta para Em estoque para toda a casa.
+            Ao marcar como comprado, o item volta com a quantidade mínima. Se comprou mais, ajuste
+            no + ao lado.
           </p>
         </>
       )}

@@ -22,6 +22,9 @@ export function FormItemCasa({ item, aoConcluir }: FormItemCasaProps) {
     resolver: zodResolver(itemCasaSchema),
     defaultValues: {
       nome: item?.nome ?? '',
+      quantidade: item?.quantidade ?? 0,
+      unidade: item?.unidade ?? 'unidade',
+      minimo: item?.minimo ?? 1,
     },
   });
 
@@ -54,6 +57,37 @@ export function FormItemCasa({ item, aoConcluir }: FormItemCasaProps) {
         erro={errors.nome?.message}
         {...register('nome')}
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Input
+          id="item-quantidade"
+          label="Quantidade"
+          type="number"
+          min={0}
+          inputMode="numeric"
+          erro={errors.quantidade?.message}
+          {...register('quantidade', { valueAsNumber: true })}
+        />
+        <Input
+          id="item-unidade"
+          label="Unidade"
+          placeholder="ex.: pacotes, rolos"
+          erro={errors.unidade?.message}
+          {...register('unidade')}
+        />
+        <Input
+          id="item-minimo"
+          label="Mínimo"
+          type="number"
+          min={0}
+          inputMode="numeric"
+          erro={errors.minimo?.message}
+          {...register('minimo', { valueAsNumber: true })}
+        />
+      </div>
+      <p className="-mt-2 text-sm text-texto-suave">
+        Abaixo do mínimo o item aparece como acabando; com zero, vai para a lista do mercado.
+      </p>
 
       {erroGeral && (
         <p role="alert" className="rounded-lg bg-perigo-claro px-3 py-2 text-sm text-perigo">
