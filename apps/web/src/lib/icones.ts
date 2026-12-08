@@ -5,6 +5,7 @@ import {
   FileText,
   Folder,
   House,
+  KeyRound,
   ListChecks,
   LogOut,
   Pencil,
@@ -37,6 +38,7 @@ export const iconesAcao = {
   recusar: X,
   desativar: UserMinus,
   ativar: UserPlus,
+  senha: KeyRound,
   arquivo: FileText,
   sair: LogOut,
 } as const;
