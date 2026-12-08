@@ -237,6 +237,16 @@ model PedidoTroca {
   @@map("pedidos_troca")
 }
 
+model ItemCasa {
+  id        String   @id @default(cuid())
+  nome      String
+  emFalta   Boolean  @default(false) @map("em_falta")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("itens_casa")
+}
+
 enum AcaoDocumento {
   ENVIADO
   RENOMEADO
