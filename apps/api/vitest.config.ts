@@ -12,6 +12,7 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: DATABASE_URL_TESTE,
       JWT_SECRET: 'segredo-so-para-testes-com-mais-de-32-caracteres',
+      UPLOAD_DIR: 'uploads/test',
     },
     coverage: {
       provider: 'v8',
