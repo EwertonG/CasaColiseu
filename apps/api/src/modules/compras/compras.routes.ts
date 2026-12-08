@@ -17,7 +17,7 @@ comprasRoutes.get('/', async (_req, res) => {
   res.json({ itens: await listarItens() });
 });
 
-comprasRoutes.post('/', requireAdmin, async (req, res) => {
+comprasRoutes.post('/', async (req, res) => {
   const dados = itemCasaSchema.parse(req.body);
   res.status(201).json({ item: await criarItem(dados) });
 });
