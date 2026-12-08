@@ -121,15 +121,57 @@ describe('PATCH /tarefas/:id/status', () => {
     expect(noBanco.status).toBe('PENDENTE');
   });
 
-  it('morador não desfaz tarefa concluída, nem a própria', async () => {
-    const tarefa = await criarTarefaNoBanco(morador.id);
-    await prisma.tarefa.update({ where: { id: tarefa.id }, data: { status: 'FEITA' } });
+  function concluirNoBanco(id: string) {
+    return prisma.tarefa.update({
+      where: { id },
+      data: { status: 'FEITA', concluidaEm: new Date() },
+    });
+  }
 
-    const res = await request(app)
-      .patch(`/tarefas/${tarefa.id}/status`)
-      .set('Cookie', cookieMorador)
-      .send({ feita: false });
+  function desfazer(id: string, cookie: string) {
+    return request(app).patch(`/tarefas/${id}/status`).set('Cookie', cookie).send({ feita: false });
+  }
+
+  it('morador desfaz a própria tarefa até o fim da semana do prazo', async () => {
+    const tarefa = await criarTarefaNoBanco(morador.id);
+    await concluirNoBanco(tarefa.id);
+
+    const res = await desfazer(tarefa.id, cookieMorador);
+
+    expect(res.status).toBe(200);
+    expect(res.body.tarefa).toMatchObject({ status: 'PENDENTE', concluidaEm: null });
+  });
+
+  it('morador não desfaz a própria tarefa depois que a semana acabou', async () => {
+    const tarefa = await criarTarefaNoBanco(morador.id, somarDias(inicio, -1));
+    await concluirNoBanco(tarefa.id);
+
+    const res = await desfazer(tarefa.id, cookieMorador);
+
     expect(res.status).toBe(403);
+    const noBanco = await prisma.tarefa.findUniqueOrThrow({ where: { id: tarefa.id } });
+    expect(noBanco.status).toBe('FEITA');
+  });
+
+  it('morador não desfaz tarefa de outra pessoa', async () => {
+    const tarefa = await criarTarefaNoBanco(outro.id);
+    await concluirNoBanco(tarefa.id);
+
+    const res = await desfazer(tarefa.id, cookieMorador);
+
+    expect(res.status).toBe(403);
+    const noBanco = await prisma.tarefa.findUniqueOrThrow({ where: { id: tarefa.id } });
+    expect(noBanco.status).toBe('FEITA');
+  });
+
+  it('admin desfaz mesmo depois que a semana acabou', async () => {
+    const tarefa = await criarTarefaNoBanco(outro.id, somarDias(inicio, -1));
+    await concluirNoBanco(tarefa.id);
+
+    const res = await desfazer(tarefa.id, cookieAdmin);
+
+    expect(res.status).toBe(200);
+    expect(res.body.tarefa.status).toBe('PENDENTE');
   });
 
   it('admin conclui e desfaz tarefa de qualquer um', async () => {
