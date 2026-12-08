@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/http-error';
 import type { Prisma, User } from '../../generated/prisma/client';
+import { garantirSemanaGerada } from './rodizio.service';
 
 const incluirResponsavel = {
   responsavel: { select: { id: true, nome: true } },
@@ -32,12 +33,14 @@ export function paraTarefa(tarefa: TarefaDoBanco): Tarefa {
     prazo: paraIso(tarefa.prazo),
     status: tarefa.status,
     concluidaEm: tarefa.concluidaEm?.toISOString() ?? null,
+    rodizio: tarefa.rodizio,
     responsavel: tarefa.responsavel,
   };
 }
 
 export async function listarSemana(dia = hojeSaoPaulo()): Promise<SemanaTarefas> {
   const { inicio, fim } = semanaDe(dia);
+  await garantirSemanaGerada(inicio);
   const tarefas = await prisma.tarefa.findMany({
     where: {
       prazo: { gte: paraDate(inicio), lte: paraDate(fim) },

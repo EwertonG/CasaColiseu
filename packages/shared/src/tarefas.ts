@@ -34,6 +34,7 @@ export type Tarefa = {
   prazo: string;
   status: StatusTarefa;
   concluidaEm: string | null;
+  rodizio: boolean;
   responsavel: { id: string; nome: string };
 };
 

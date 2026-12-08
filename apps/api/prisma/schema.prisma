@@ -20,20 +20,21 @@ enum StatusTroca {
 }
 
 model User {
-  id              String         @id @default(cuid())
+  id              String          @id @default(cuid())
   nome            String
-  usuario         String         @unique
-  email           String?        @unique
-  senhaHash       String         @map("senha_hash")
-  perfil          Perfil         @default(MORADOR)
-  ativo           Boolean        @default(true)
-  createdAt       DateTime       @default(now()) @map("created_at")
-  updatedAt       DateTime       @updatedAt @map("updated_at")
+  usuario         String          @unique
+  email           String?         @unique
+  senhaHash       String          @map("senha_hash")
+  perfil          Perfil          @default(MORADOR)
+  ativo           Boolean         @default(true)
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
   escalaPadrao    EscalaPadrao[]
   diasMaquina     DiaMaquina[]
-  trocasEnviadas  PedidoTroca[]  @relation("TrocasEnviadas")
-  trocasRecebidas PedidoTroca[]  @relation("TrocasRecebidas")
+  trocasEnviadas  PedidoTroca[]   @relation("TrocasEnviadas")
+  trocasRecebidas PedidoTroca[]   @relation("TrocasRecebidas")
   tarefas         Tarefa[]
+  rodizio         RodizioMorador?
 
   participacoesContas  ParticipacaoConta[]
   notinhasPagas        Notinha[]             @relation("NotinhasPagas")
@@ -187,6 +188,7 @@ model Tarefa {
   prazo         DateTime     @db.Date
   status        StatusTarefa @default(PENDENTE)
   concluidaEm   DateTime?    @map("concluida_em")
+  rodizio       Boolean      @default(false)
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
 
@@ -227,4 +229,37 @@ model PedidoTroca {
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
   @@map("pedidos_troca")
+}
+
+model RodizioTarefa {
+  id         String @id @default(cuid())
+  titulo     String
+  diasSemana Int[]  @map("dias_semana")
+  posicao    Int
+
+  @@map("rodizio_tarefas")
+}
+
+model RodizioMorador {
+  moradorId String @id @map("morador_id")
+  morador   User   @relation(fields: [moradorId], references: [id], onDelete: Cascade)
+  posicao   Int
+
+  @@map("rodizio_moradores")
+}
+
+model ConfigRodizio {
+  id               String   @id @default("unica")
+  semanaReferencia DateTime @map("semana_referencia") @db.Date
+  valeAPartirDe    DateTime @map("vale_a_partir_de") @db.Date
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("config_rodizio")
+}
+
+model SemanaRodizio {
+  semana   DateTime @id @db.Date
+  geradaEm DateTime @default(now()) @map("gerada_em")
+
+  @@map("semanas_rodizio")
 }
