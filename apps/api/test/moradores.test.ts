@@ -258,3 +258,42 @@ describe('GET /moradores/ativos', () => {
     expect((await request(app).get('/moradores/ativos')).status).toBe(401);
   });
 });
+
+describe('PUT /moradores/:id/senha', () => {
+  function redefinir(id: string, senha: unknown, cookie = cookieAdmin) {
+    return request(app).put(`/moradores/${id}/senha`).set('Cookie', cookie).send({ senha });
+  }
+
+  it('o admin redefine a senha: a nova entra e a antiga deixa de funcionar', async () => {
+    const morador = await criarUsuario();
+    const res = await redefinir(morador.id, 'nova-senha-123');
+
+    expect(res.status).toBe(204);
+    expect(await cookieDe(morador.usuario, 'nova-senha-123')).toBeTruthy();
+    const antiga = await request(app)
+      .post('/auth/login')
+      .send({ login: morador.usuario, senha: SENHA_TESTE });
+    expect(antiga.status).toBe(401);
+  });
+
+  it('valida o tamanho da senha nos limites de 6 e 72 caracteres', async () => {
+    const morador = await criarUsuario();
+    const respostas = await Promise.all([
+      redefinir(morador.id, 'a'.repeat(5)),
+      redefinir(morador.id, 'a'.repeat(6)),
+      redefinir(morador.id, 'a'.repeat(72)),
+      redefinir(morador.id, 'a'.repeat(73)),
+      redefinir(morador.id, undefined),
+    ]);
+    expect(respostas.map((r) => r.status)).toEqual([400, 204, 204, 400, 400]);
+  });
+
+  it('só o admin redefine, e o morador precisa existir', async () => {
+    const morador = await criarUsuario();
+    const outro = await criarUsuario();
+    const cookieMorador = await cookieDe(morador.usuario);
+
+    expect((await redefinir(outro.id, 'nova-senha-123', cookieMorador)).status).toBe(403);
+    expect((await redefinir('nao-existe', 'nova-senha-123')).status).toBe(404);
+  });
+});
