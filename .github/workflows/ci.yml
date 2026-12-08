@@ -63,6 +63,22 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Enviar build de produção
+        uses: actions/upload-artifact@v4
+        with:
+          name: casacoliseu-build-${{ github.sha }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            package.json
+            package-lock.json
+            apps/web/dist
+            apps/api/dist
+            apps/api/package.json
+            apps/api/prisma.config.ts
+            apps/api/prisma
+            apps/api/.env.example
+
       - name: Testes com cobertura
         run: npm run test:cov -w @casacoliseu/api
 
