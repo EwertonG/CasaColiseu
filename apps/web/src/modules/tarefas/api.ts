@@ -1,6 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ConfigRodizio,
+  ListaTrocasTarefa,
+  PedidoTrocaTarefa,
+  TrocaTarefaInput,
   RodizioInput,
   SemanaTarefas,
   Tarefa,
@@ -65,6 +68,31 @@ export function useSalvarRodizio() {
   return useMutation({
     mutationFn: (dados: RodizioInput) =>
       api<ConfigRodizio>('/tarefas/rodizio', { method: 'PUT', body: dados }),
+    onSuccess: atualizar,
+  });
+}
+
+export function useTrocas() {
+  return useQuery({
+    queryKey: [...CHAVE, 'trocas'],
+    queryFn: () => api<ListaTrocasTarefa>('/tarefas/trocas'),
+  });
+}
+
+export function usePedirTroca() {
+  const atualizar = useAtualizarTarefas();
+  return useMutation({
+    mutationFn: (dados: TrocaTarefaInput) =>
+      api<{ pedido: PedidoTrocaTarefa }>('/tarefas/trocas', { method: 'POST', body: dados }),
+    onSuccess: atualizar,
+  });
+}
+
+export function useAcaoTroca() {
+  const atualizar = useAtualizarTarefas();
+  return useMutation({
+    mutationFn: ({ id, acao }: { id: string; acao: 'aceitar' | 'recusar' | 'cancelar' }) =>
+      api<{ pedido: PedidoTrocaTarefa }>(`/tarefas/trocas/${id}/${acao}`, { method: 'POST' }),
     onSuccess: atualizar,
   });
 }

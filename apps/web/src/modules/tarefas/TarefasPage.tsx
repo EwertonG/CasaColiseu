@@ -13,6 +13,7 @@ import { diaMes, rotuloPrazo } from '../../lib/datas';
 import { useSessao } from '../auth/useSessao';
 import { useMarcarTarefa, useRodizio, useTarefasDaSemana } from './api';
 import { FormRodizio } from './FormRodizio';
+import { CardTrocas } from './CardTrocas';
 import { FormTarefa } from './FormTarefa';
 
 type ModalTarefa = { tarefa?: Tarefa } | null;
@@ -111,6 +112,8 @@ export function TarefasPage() {
           </ul>
         )}
       </Card>
+
+      {usuario && <CardTrocas tarefas={tarefas} usuarioId={usuario.id} />}
 
       <Modal
         aberto={rodizioAberto}
