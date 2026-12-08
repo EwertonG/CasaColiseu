@@ -36,6 +36,7 @@ import {
   useTodasPastas,
 } from './api';
 import { ModalEnviarDocumento } from './ModalEnviarDocumento';
+import { CardHistorico } from './CardHistorico';
 
 type ModalDocumento =
   | { tipo: 'upload' }
@@ -286,6 +287,8 @@ export function DocumentosPage() {
           )}
         </Card>
       </div>
+
+      <CardHistorico />
 
       <ModalAcaoDocumento
         modal={modal}

@@ -3,6 +3,7 @@ import type {
   ConteudoPasta,
   CriarPastaInput,
   DocumentoItem,
+  HistoricoDocumentoItem,
   MoverDocumentoInput,
   PastaItem,
   PastaOpcao,
@@ -33,6 +34,14 @@ export function useDocumentosRecentes() {
     queryKey: [...CHAVE_DOCUMENTOS, 'recentes'],
     queryFn: async () =>
       (await api<{ documentos: DocumentoItem[] }>('/documentos/recentes')).documentos,
+  });
+}
+
+export function useHistoricoDocumentos() {
+  return useQuery({
+    queryKey: [...CHAVE_DOCUMENTOS, 'historico'],
+    queryFn: async () =>
+      (await api<{ historico: HistoricoDocumentoItem[] }>('/documentos/historico')).historico,
   });
 }
 
