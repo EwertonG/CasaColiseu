@@ -2,7 +2,15 @@
 
 [![CI](https://github.com/EwertonG/CasaColiseu/actions/workflows/ci.yml/badge.svg)](https://github.com/EwertonG/CasaColiseu/actions/workflows/ci.yml)
 
-Sistema de gestão da **República Coliseu**: contas da casa com divisão automática, escala da máquina de lavar, tarefas, compras, documentos e moradores — além de uma página pública para quem quer conhecer a república.
+Sistema de gestão da **República Coliseu**: contas da casa com divisão automática, escala da máquina de lavar, tarefas com rodízio, compras, documentos e moradores.
+
+|                |                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Cliente**    | Gustavo, morador da República Coliseu (João Monlevade)                                                                |
+| **Equipe**     | Ewerton ([EwertonG](https://github.com/EwertonG)) e Matheus ([MatheusMarinho77](https://github.com/MatheusMarinho77)) |
+| **Disciplina** | CSI410 — Engenharia de Software II — 2026/2 (UFOP/ICEA)                                                               |
+| **Release**    | [v1.0](https://github.com/EwertonG/CasaColiseu/releases/tag/v1.0)                                                     |
+| **Pipeline**   | [GitHub Actions](https://github.com/EwertonG/CasaColiseu/actions/workflows/ci.yml)                                    |
 
 ## Estrutura
 
@@ -28,7 +36,6 @@ Cada módulo do sistema fica numa pasta na API e outra no site:
 | Tarefas          | `apps/api/src/modules/tarefas`    | `apps/web/src/modules/tarefas`    |
 | Compras          | `apps/api/src/modules/compras`    | `apps/web/src/modules/compras`    |
 | Documentos       | `apps/api/src/modules/documentos` | `apps/web/src/modules/documentos` |
-| Página pública   | —                                 | `apps/web/src/modules/publico`    |
 
 Código comum aos dois lados (validações e tipos) fica em [`packages/shared`](packages/shared).
 
@@ -91,11 +98,42 @@ Os testes da API usam um banco separado (`casacoliseu_test`), criado automaticam
 
 ## Integração contínua
 
-A cada pull request e a cada merge na `main`, o [GitHub Actions](.github/workflows/ci.yml) roda lint, formatação, tipos, build e testes (com um Postgres temporário). Um PR só pode entrar na `main` com o CI verde e a aprovação de outro integrante.
-
-## Integração contínua
-
-A cada pull request e push na `main`, o [GitHub Actions](.github/workflows/ci.yml) verifica lint, formatação, tipos, build e testes, e gera dois artefatos na página da execução:
+A cada pull request e push na `main`, o [GitHub Actions](.github/workflows/ci.yml) verifica lint, formatação, tipos, build e testes (com um Postgres temporário), e gera dois artefatos na página da execução:
 
 - `casacoliseu-build-<commit>`: build de produção do site (`apps/web/dist`) e da API (`apps/api/dist`), com as migrations e os arquivos para instalar e rodar.
 - `cobertura`: relatório de cobertura dos testes da API.
+
+Um PR só entra na `main` com a aprovação de outro integrante.
+
+## Como testar o sistema
+
+Depois do `npm run iniciar`, abra http://localhost:5173 e entre com o administrador definido em `ADMIN_USUARIO` e `ADMIN_SENHA` no `apps/api/.env`. Em **Moradores**, cadastre um ou dois moradores de teste para ver o sistema pelo lado de quem não é administrador.
+
+Roteiro sugerido:
+
+1. **Moradores** (admin): cadastre moradores, edite e desative um. Morador inativo não entra no sistema, não entra na divisão das contas nem na escala.
+2. **Contas** (admin): registre as contas fixas do mês (aluguel, luz, água, internet, caixinha) e veja a divisão por morador, em centavos, fechando o total exato. Exclua um morador de uma conta e veja a divisão mudar.
+3. **Notinhas**: como morador, envie um gasto que você pagou, com os participantes. Como admin, aprove ou recuse. Só o aprovado entra no fechamento e no saldo de cada um.
+4. **Fechamento do mês**: confira o saldo de cada morador (a pagar ou a receber) e feche o mês. Depois de fechado, os valores ficam travados.
+5. **Máquina de lavar**: o admin define a escala padrão da semana e altera dias específicos. Como morador, peça para trocar seu dia com outro morador. A escala só muda quando o outro aceita.
+6. **Tarefas**: o admin cria tarefas e configura o **rodízio** (tarefas fixas e ordem dos moradores), que gera as tarefas de cada semana, marcadas com 🔁. Como morador, conclua e desfaça uma tarefa sua e peça a **troca** de uma tarefa com outro morador.
+7. **Compras**: marque itens da casa como em falta e veja a lista "Para a próxima ida ao mercado".
+8. **Documentos**: crie pastas, envie um arquivo, renomeie, mova, baixe e exclua. Veja o histórico de alterações.
+9. **Início**: confira o resumo do dia (pendências, quem lava hoje, saldo do mês).
+
+### Mudança implementada
+
+Pedidos do cliente depois do incremento 1 ([PR #13](https://github.com/EwertonG/CasaColiseu/pull/13)):
+
+- **M04 — Rodízio automático de tarefas**: a cada semana, todos andam uma posição na lista de tarefas fixas.
+- **M05 — Troca de tarefa entre moradores**: um pede, o outro aceita ou recusa; ao aceitar, as tarefas trocam de responsável.
+- **M06 — Desfazer tarefa concluída**: o morador desfaz a própria tarefa até o fim da semana do prazo; depois, só o admin.
+
+## Limitações conhecidas
+
+- Não há troca nem recuperação de senha: a senha é definida pelo administrador no cadastro do morador.
+- Os documentos ficam no disco do servidor (`apps/api/uploads`), sem cópia em nuvem.
+- Não há notificações: os pedidos de troca e as notinhas aparecem quando o morador abre o sistema.
+- A troca de dia da máquina vale só para aquela semana; a escala padrão continua a mesma.
+
+**Ficaram para evolução:** página pública para calouros, barra de navegação inferior no celular, troca e recuperação de senha, chat interno e implantação em um servidor.
