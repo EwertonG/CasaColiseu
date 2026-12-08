@@ -245,6 +245,8 @@ model ItemCasa {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("itens_casa")
+}
+
 enum AcaoDocumento {
   ENVIADO
   RENOMEADO

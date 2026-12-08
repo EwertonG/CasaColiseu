@@ -64,6 +64,8 @@ export async function limparMaquina() {
 
 export async function limparCompras() {
   await prisma.itemCasa.deleteMany();
+}
+
 export async function limparDocumentos() {
   await prisma.historicoDocumento.deleteMany();
   await prisma.documento.deleteMany();
