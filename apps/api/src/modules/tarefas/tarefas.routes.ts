@@ -5,6 +5,7 @@ import {
   rodizioSchema,
   statusTarefaSchema,
   tarefaSchema,
+  trocaTarefaSchema,
 } from '@casacoliseu/shared';
 import { requireAdmin, requireAuth, usuarioLogado } from '../../middlewares/auth';
 import {
@@ -15,6 +16,7 @@ import {
   marcarTarefa,
 } from './tarefas.service';
 import { obterRodizio, salvarRodizio } from './rodizio.service';
+import { aceitarTroca, encerrarTroca, listarTrocas, pedirTroca } from './trocas.service';
 
 export const tarefasRoutes = Router();
 
@@ -28,6 +30,27 @@ tarefasRoutes.get('/rodizio', async (_req, res) => {
 
 tarefasRoutes.put('/rodizio', requireAdmin, async (req, res) => {
   res.json(await salvarRodizio(rodizioSchema.parse(req.body)));
+});
+
+tarefasRoutes.get('/trocas', async (req, res) => {
+  res.json(await listarTrocas(usuarioLogado(req)));
+});
+
+tarefasRoutes.post('/trocas', async (req, res) => {
+  const pedido = await pedirTroca(trocaTarefaSchema.parse(req.body), usuarioLogado(req));
+  res.status(201).json({ pedido });
+});
+
+tarefasRoutes.post('/trocas/:id/aceitar', async (req, res) => {
+  res.json({ pedido: await aceitarTroca(req.params.id, usuarioLogado(req)) });
+});
+
+tarefasRoutes.post('/trocas/:id/recusar', async (req, res) => {
+  res.json({ pedido: await encerrarTroca(req.params.id, usuarioLogado(req), 'RECUSADO') });
+});
+
+tarefasRoutes.post('/trocas/:id/cancelar', async (req, res) => {
+  res.json({ pedido: await encerrarTroca(req.params.id, usuarioLogado(req), 'CANCELADO') });
 });
 
 tarefasRoutes.get('/', async (req, res) => {

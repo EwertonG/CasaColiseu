@@ -43,3 +43,25 @@ export type SemanaTarefas = {
   fim: string;
   tarefas: Tarefa[];
 };
+
+export const trocaTarefaSchema = z.object({
+  minhaTarefaId: z.string({ error: 'Escolha a sua tarefa.' }).min(1, 'Escolha a sua tarefa.'),
+  tarefaDeleId: z
+    .string({ error: 'Escolha a tarefa do outro morador.' })
+    .min(1, 'Escolha a tarefa do outro morador.'),
+});
+
+export type TrocaTarefaInput = z.input<typeof trocaTarefaSchema>;
+
+type ResumoTarefa = { id: string; titulo: string; prazo: string };
+
+export type PedidoTrocaTarefa = {
+  id: string;
+  status: 'PENDENTE' | 'ACEITO' | 'RECUSADO' | 'CANCELADO';
+  solicitante: { id: string; nome: string };
+  destinatario: { id: string; nome: string };
+  tarefaSolicitante: ResumoTarefa;
+  tarefaDestinatario: ResumoTarefa;
+};
+
+export type ListaTrocasTarefa = { recebidos: PedidoTrocaTarefa[]; enviados: PedidoTrocaTarefa[] };

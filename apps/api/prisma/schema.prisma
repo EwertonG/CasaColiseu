@@ -20,21 +20,23 @@ enum StatusTroca {
 }
 
 model User {
-  id              String          @id @default(cuid())
-  nome            String
-  usuario         String          @unique
-  email           String?         @unique
-  senhaHash       String          @map("senha_hash")
-  perfil          Perfil          @default(MORADOR)
-  ativo           Boolean         @default(true)
-  createdAt       DateTime        @default(now()) @map("created_at")
-  updatedAt       DateTime        @updatedAt @map("updated_at")
-  escalaPadrao    EscalaPadrao[]
-  diasMaquina     DiaMaquina[]
-  trocasEnviadas  PedidoTroca[]   @relation("TrocasEnviadas")
-  trocasRecebidas PedidoTroca[]   @relation("TrocasRecebidas")
-  tarefas         Tarefa[]
-  rodizio         RodizioMorador?
+  id                    String              @id @default(cuid())
+  nome                  String
+  usuario               String              @unique
+  email                 String?             @unique
+  senhaHash             String              @map("senha_hash")
+  perfil                Perfil              @default(MORADOR)
+  ativo                 Boolean             @default(true)
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+  escalaPadrao          EscalaPadrao[]
+  diasMaquina           DiaMaquina[]
+  trocasEnviadas        PedidoTroca[]       @relation("TrocasEnviadas")
+  trocasRecebidas       PedidoTroca[]       @relation("TrocasRecebidas")
+  tarefas               Tarefa[]
+  rodizio               RodizioMorador?
+  trocasTarefaEnviadas  PedidoTrocaTarefa[] @relation("TrocasTarefaEnviadas")
+  trocasTarefaRecebidas PedidoTrocaTarefa[] @relation("TrocasTarefaRecebidas")
 
   participacoesContas  ParticipacaoConta[]
   notinhasPagas        Notinha[]             @relation("NotinhasPagas")
@@ -181,16 +183,18 @@ enum StatusTarefa {
 }
 
 model Tarefa {
-  id            String       @id @default(cuid())
-  titulo        String
-  responsavelId String       @map("responsavel_id")
-  responsavel   User         @relation(fields: [responsavelId], references: [id], onDelete: Cascade)
-  prazo         DateTime     @db.Date
-  status        StatusTarefa @default(PENDENTE)
-  concluidaEm   DateTime?    @map("concluida_em")
-  rodizio       Boolean      @default(false)
-  createdAt     DateTime     @default(now()) @map("created_at")
-  updatedAt     DateTime     @updatedAt @map("updated_at")
+  id                     String              @id @default(cuid())
+  titulo                 String
+  responsavelId          String              @map("responsavel_id")
+  responsavel            User                @relation(fields: [responsavelId], references: [id], onDelete: Cascade)
+  prazo                  DateTime            @db.Date
+  status                 StatusTarefa        @default(PENDENTE)
+  concluidaEm            DateTime?           @map("concluida_em")
+  rodizio                Boolean             @default(false)
+  trocasComoSolicitante  PedidoTrocaTarefa[] @relation("TarefaSolicitante")
+  trocasComoDestinatario PedidoTrocaTarefa[] @relation("TarefaDestinatario")
+  createdAt              DateTime            @default(now()) @map("created_at")
+  updatedAt              DateTime            @updatedAt @map("updated_at")
 
   @@index([prazo])
   @@map("tarefas")
@@ -262,4 +266,21 @@ model SemanaRodizio {
   geradaEm DateTime @default(now()) @map("gerada_em")
 
   @@map("semanas_rodizio")
+}
+
+model PedidoTrocaTarefa {
+  id                   String      @id @default(cuid())
+  solicitanteId        String      @map("solicitante_id")
+  solicitante          User        @relation("TrocasTarefaEnviadas", fields: [solicitanteId], references: [id], onDelete: Cascade)
+  destinatarioId       String      @map("destinatario_id")
+  destinatario         User        @relation("TrocasTarefaRecebidas", fields: [destinatarioId], references: [id], onDelete: Cascade)
+  tarefaSolicitanteId  String      @map("tarefa_solicitante_id")
+  tarefaSolicitante    Tarefa      @relation("TarefaSolicitante", fields: [tarefaSolicitanteId], references: [id], onDelete: Cascade)
+  tarefaDestinatarioId String      @map("tarefa_destinatario_id")
+  tarefaDestinatario   Tarefa      @relation("TarefaDestinatario", fields: [tarefaDestinatarioId], references: [id], onDelete: Cascade)
+  status               StatusTroca @default(PENDENTE)
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @updatedAt @map("updated_at")
+
+  @@map("pedidos_troca_tarefa")
 }
