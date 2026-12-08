@@ -10,7 +10,6 @@ import { FechamentoPage } from './modules/contas/FechamentoPage';
 import { TarefasPage } from './modules/tarefas/TarefasPage';
 import { ComprasPage } from './modules/compras/ComprasPage';
 import { DocumentosPage } from './modules/documentos/DocumentosPage';
-import { EmBreve } from './pages/EmBreve';
 import { AppLayout } from './components/layout/AppLayout';
 
 const Vitrine = import.meta.env.DEV
@@ -31,8 +30,6 @@ const rotas: RouteObject[] = [
           { path: '/maquina', element: <MaquinaPage /> },
           { path: '/tarefas', element: <TarefasPage /> },
           { path: '/compras', element: <ComprasPage /> },
-          { path: '/documentos', element: <EmBreve titulo="Documentos" /> },
-          { path: '/compras', element: <EmBreve titulo="Compras da casa" /> },
           { path: '/documentos', element: <DocumentosPage /> },
           {
             element: <RequireAdmin />,
