@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dataIsoValida } from './datas';
+import { dataIsoValida, hojeSaoPaulo, semanaDe } from './datas';
 
 export const STATUS_TAREFA = ['PENDENTE', 'FEITA'] as const;
 export type StatusTarefa = (typeof STATUS_TAREFA)[number];
@@ -22,6 +22,10 @@ export const statusTarefaSchema = z.object({
   feita: z.boolean({ error: 'Informe se a tarefa está feita.' }),
 });
 
+export function podeDesfazerTarefa(prazo: string, hoje = hojeSaoPaulo()) {
+  return hoje <= semanaDe(prazo).fim;
+}
+
 export type TarefaInput = z.input<typeof tarefaSchema>;
 
 export type Tarefa = {
@@ -30,6 +34,7 @@ export type Tarefa = {
   prazo: string;
   status: StatusTarefa;
   concluidaEm: string | null;
+  rodizio: boolean;
   responsavel: { id: string; nome: string };
 };
 
@@ -38,3 +43,25 @@ export type SemanaTarefas = {
   fim: string;
   tarefas: Tarefa[];
 };
+
+export const trocaTarefaSchema = z.object({
+  minhaTarefaId: z.string({ error: 'Escolha a sua tarefa.' }).min(1, 'Escolha a sua tarefa.'),
+  tarefaDeleId: z
+    .string({ error: 'Escolha a tarefa do outro morador.' })
+    .min(1, 'Escolha a tarefa do outro morador.'),
+});
+
+export type TrocaTarefaInput = z.input<typeof trocaTarefaSchema>;
+
+type ResumoTarefa = { id: string; titulo: string; prazo: string };
+
+export type PedidoTrocaTarefa = {
+  id: string;
+  status: 'PENDENTE' | 'ACEITO' | 'RECUSADO' | 'CANCELADO';
+  solicitante: { id: string; nome: string };
+  destinatario: { id: string; nome: string };
+  tarefaSolicitante: ResumoTarefa;
+  tarefaDestinatario: ResumoTarefa;
+};
+
+export type ListaTrocasTarefa = { recebidos: PedidoTrocaTarefa[]; enviados: PedidoTrocaTarefa[] };

@@ -12,4 +12,5 @@ export * from './moradores';
 export * from './maquina';
 export * from './tarefas';
 export * from './documentos';
+export * from './rodizio';
 export * from './datas';

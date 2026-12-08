@@ -68,3 +68,10 @@ export async function limparDocumentos() {
   await prisma.pasta.deleteMany();
   await limparDiretorioUploads();
 }
+
+export async function limparRodizio() {
+  await prisma.semanaRodizio.deleteMany();
+  await prisma.rodizioTarefa.deleteMany();
+  await prisma.rodizioMorador.deleteMany();
+  await prisma.configRodizio.deleteMany();
+}

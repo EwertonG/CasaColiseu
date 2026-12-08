@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { hojeSaoPaulo, segundaDaSemana, somarDias, type Tarefa } from '@casacoliseu/shared';
+import {
+  hojeSaoPaulo,
+  podeDesfazerTarefa,
+  segundaDaSemana,
+  somarDias,
+  type Tarefa,
+} from '@casacoliseu/shared';
 import { Badge, Button, Card, CardHeader, IconButton, Modal } from '../../components/ui';
 import { iconesAcao } from '../../lib/icones';
 import { diaMes, rotuloPrazo } from '../../lib/datas';
 import { useSessao } from '../auth/useSessao';
-import { useMarcarTarefa, useTarefasDaSemana } from './api';
+import { useMarcarTarefa, useRodizio, useTarefasDaSemana } from './api';
+import { FormRodizio } from './FormRodizio';
+import { CardTrocas } from './CardTrocas';
 import { FormTarefa } from './FormTarefa';
 
 type ModalTarefa = { tarefa?: Tarefa } | null;
@@ -16,6 +24,8 @@ export function TarefasPage() {
   const [semana, setSemana] = useState(estaSemana);
   const { data, isPending, error, refetch } = useTarefasDaSemana(semana);
   const [modal, setModal] = useState<ModalTarefa>(null);
+  const [rodizioAberto, setRodizioAberto] = useState(false);
+  const rodizio = useRodizio(ehAdmin);
   const editar = ehAdmin ? (tarefa: Tarefa) => setModal({ tarefa }) : undefined;
 
   const tarefas = data?.tarefas ?? [];
@@ -35,6 +45,11 @@ export function TarefasPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <NavegarSemana semana={semana} estaSemana={estaSemana} aoMudar={setSemana} />
+          {ehAdmin && (
+            <Button variante="secundario" onClick={() => setRodizioAberto(true)}>
+              Rodízio
+            </Button>
+          )}
           {ehAdmin && <Button onClick={() => setModal({})}>Nova tarefa</Button>}
         </div>
       </header>
@@ -65,7 +80,7 @@ export function TarefasPage() {
                 <MinhaTarefa
                   key={tarefa.id}
                   tarefa={tarefa}
-                  podeDesfazer={ehAdmin}
+                  podeDesfazer={ehAdmin || podeDesfazerTarefa(tarefa.prazo)}
                   aoEditar={editar}
                 />
               ))}
@@ -97,6 +112,18 @@ export function TarefasPage() {
           </ul>
         )}
       </Card>
+
+      {usuario && <CardTrocas tarefas={tarefas} usuarioId={usuario.id} />}
+
+      <Modal
+        aberto={rodizioAberto}
+        aoFechar={() => setRodizioAberto(false)}
+        titulo="Rodízio de tarefas"
+      >
+        {rodizioAberto && rodizio.data && (
+          <FormRodizio config={rodizio.data} aoConcluir={() => setRodizioAberto(false)} />
+        )}
+      </Modal>
 
       <Modal
         aberto={modal !== null}
@@ -247,7 +274,14 @@ function MinhaTarefa({ tarefa, podeDesfazer, aoEditar }: MinhaTarefaProps) {
   return (
     <li className="flex items-center justify-between gap-4 py-3">
       <div>
-        <p className="text-[15px] font-medium">{tarefa.titulo}</p>
+        <p className="text-[15px] font-medium">
+          {tarefa.titulo}
+          {tarefa.rodizio && (
+            <span className="ml-2" title="Tarefa do rodízio" aria-label="Rodízio">
+              🔁
+            </span>
+          )}
+        </p>
         <p className="text-sm text-texto-suave">Até {rotuloPrazo(tarefa.prazo)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-3">
@@ -263,7 +297,14 @@ function TarefaDeOutro({ tarefa, aoEditar }: { tarefa: Tarefa; aoEditar?: (t: Ta
   return (
     <li className="flex items-center justify-between gap-4 py-3">
       <div>
-        <p className="text-[15px] font-medium">{tarefa.titulo}</p>
+        <p className="text-[15px] font-medium">
+          {tarefa.titulo}
+          {tarefa.rodizio && (
+            <span className="ml-2" title="Tarefa do rodízio" aria-label="Rodízio">
+              🔁
+            </span>
+          )}
+        </p>
         <p className="text-sm text-texto-suave">
           {tarefa.responsavel.nome} · até {diaMes(tarefa.prazo)}
         </p>
