@@ -131,9 +131,9 @@ Pedidos do cliente depois do incremento 1 ([PR #13](https://github.com/EwertonG/
 
 ## Limitações conhecidas
 
-- Não há troca nem recuperação de senha: a senha é definida pelo administrador no cadastro do morador.
+- **Esqueci minha senha** não envia e-mail: o administrador redefine a senha do morador em **Moradores**.
 - Os documentos ficam no disco do servidor (`apps/api/uploads`), sem cópia em nuvem.
 - Não há notificações: os pedidos de troca e as notinhas aparecem quando o morador abre o sistema.
 - A troca de dia da máquina vale só para aquela semana; a escala padrão continua a mesma.
 
-**Ficaram para evolução:** página pública para calouros, barra de navegação inferior no celular, troca e recuperação de senha, chat interno e implantação em um servidor.
+**Ficaram para evolução:** página pública para calouros, barra de navegação inferior no celular, troca da própria senha, chat interno e implantação em um servidor.
