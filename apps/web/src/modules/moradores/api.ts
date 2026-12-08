@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CriarMoradorInput, EditarMoradorInput, Morador } from '@casacoliseu/shared';
+import type {
+  CriarMoradorInput,
+  EditarMoradorInput,
+  Morador,
+  RedefinirSenhaInput,
+} from '@casacoliseu/shared';
 import { api } from '../../lib/api';
 
 const CHAVE = ['moradores'] as const;
@@ -40,5 +45,12 @@ export function useAlterarStatus() {
     mutationFn: ({ id, ativo }: { id: string; ativo: boolean }) =>
       api<{ morador: Morador }>(`/moradores/${id}/status`, { method: 'PATCH', body: { ativo } }),
     onSuccess: atualizar,
+  });
+}
+
+export function useRedefinirSenha() {
+  return useMutation({
+    mutationFn: ({ id, dados }: { id: string; dados: RedefinirSenhaInput }) =>
+      api<void>(`/moradores/${id}/senha`, { method: 'PUT', body: dados }),
   });
 }

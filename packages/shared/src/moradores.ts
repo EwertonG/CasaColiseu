@@ -21,10 +21,11 @@ const email = z
   .nullish()
   .transform((valor) => valor || null);
 
-const senha = z
-  .string({ error: 'Informe a senha inicial.' })
-  .min(6, 'A senha precisa ter pelo menos 6 caracteres.')
-  .max(72, 'A senha pode ter no máximo 72 caracteres.');
+const senha = (erro: string) =>
+  z
+    .string({ error: erro })
+    .min(6, 'A senha precisa ter pelo menos 6 caracteres.')
+    .max(72, 'A senha pode ter no máximo 72 caracteres.');
 
 const perfil = z.enum(PERFIS, { error: 'Perfil inválido.' });
 
@@ -32,7 +33,7 @@ export const criarMoradorSchema = z.object({
   nome,
   usuario,
   email,
-  senha,
+  senha: senha('Informe a senha inicial.'),
   perfil: perfil.default('MORADOR'),
 });
 
@@ -47,6 +48,11 @@ export const alterarStatusSchema = z.object({
   ativo: z.boolean({ error: 'Informe se o morador está ativo.' }),
 });
 
+export const redefinirSenhaSchema = z.object({
+  senha: senha('Informe a nova senha.'),
+});
+
+export type RedefinirSenhaInput = z.input<typeof redefinirSenhaSchema>;
 export type CriarMoradorInput = z.input<typeof criarMoradorSchema>;
 export type EditarMoradorInput = z.input<typeof editarMoradorSchema>;
 
