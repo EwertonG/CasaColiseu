@@ -3,6 +3,7 @@ import request from 'supertest';
 import type { Express } from 'express';
 import { COOKIE_SESSAO } from '../src/lib/sessao';
 import { prisma } from '../src/lib/prisma';
+import { limparDiretorioUploads } from '../src/modules/documentos/storage.service';
 import type { Perfil } from '../src/generated/prisma/enums';
 
 export const SENHA_TESTE = 'senha-de-teste';
@@ -63,6 +64,13 @@ export async function limparMaquina() {
 
 export async function limparCompras() {
   await prisma.itemCasa.deleteMany();
+export async function limparDocumentos() {
+  await prisma.historicoDocumento.deleteMany();
+  await prisma.documento.deleteMany();
+  await prisma.pasta.deleteMany();
+  await limparDiretorioUploads();
+}
+
 export async function limparRodizio() {
   await prisma.semanaRodizio.deleteMany();
   await prisma.rodizioTarefa.deleteMany();

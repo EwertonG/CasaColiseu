@@ -43,6 +43,8 @@ model User {
   notinhasEnviadas     Notinha[]             @relation("NotinhasEnviadas")
   participacoesNotinha ParticipacaoNotinha[]
   acertos              AcertoMes[]
+  documentosEnviados   Documento[]           @relation("DocumentosEnviados")
+  historicoDocumentos  HistoricoDocumento[]  @relation("HistoricoDocumentos")
 
   @@map("usuarios")
 }
@@ -243,6 +245,64 @@ model ItemCasa {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("itens_casa")
+enum AcaoDocumento {
+  ENVIADO
+  RENOMEADO
+  MOVIDO
+  EXCLUIDO
+}
+
+model Pasta {
+  id         String      @id @default(cuid())
+  nome       String
+  pastaPaiId String?     @map("pasta_pai_id")
+  pastaPai   Pasta?      @relation("Subpastas", fields: [pastaPaiId], references: [id], onDelete: Restrict)
+  subpastas  Pasta[]     @relation("Subpastas")
+  documentos Documento[]
+  createdAt  DateTime    @default(now()) @map("created_at")
+  updatedAt  DateTime    @updatedAt @map("updated_at")
+
+  @@index([pastaPaiId])
+  @@map("pastas")
+}
+
+model Documento {
+  id             String               @id @default(cuid())
+  nome           String
+  nomeOriginal   String               @map("nome_original")
+  caminhoArquivo String               @map("caminho_arquivo")
+  mimeType       String               @map("mime_type")
+  tamanho        Int
+  pastaId        String?              @map("pasta_id")
+  pasta          Pasta?               @relation(fields: [pastaId], references: [id], onDelete: Restrict)
+  enviadoPorId   String               @map("enviado_por_id")
+  enviadoPor     User                 @relation("DocumentosEnviados", fields: [enviadoPorId], references: [id], onDelete: Cascade)
+  historico      HistoricoDocumento[]
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  @@index([pastaId])
+  @@index([createdAt])
+  @@map("documentos")
+}
+
+model HistoricoDocumento {
+  id            String        @id @default(cuid())
+  documentoId   String?       @map("documento_id")
+  documento     Documento?    @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+  nomeDocumento String        @map("nome_documento")
+  acao          AcaoDocumento
+  valorAnterior String?       @map("valor_anterior")
+  valorNovo     String?       @map("valor_novo")
+  detalhe       String?
+  usuarioId     String        @map("usuario_id")
+  usuario       User          @relation("HistoricoDocumentos", fields: [usuarioId], references: [id], onDelete: Cascade)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("historico_documentos")
+}
+
 model RodizioTarefa {
   id         String @id @default(cuid())
   titulo     String
