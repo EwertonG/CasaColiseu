@@ -34,13 +34,13 @@ describe('permissões de compras', () => {
       request(app).post('/compras').send({ nome: 'Café' }),
       request(app).put('/compras/id-qualquer').send({ nome: 'Café' }),
       request(app).delete('/compras/id-qualquer'),
-      request(app).patch('/compras/id-qualquer/status'),
+      request(app).patch('/compras/id-qualquer/quantidade').send({ quantidade: 1 }),
     ]);
 
     expect(respostas.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
   });
 
-  it('barra morador comum no CRUD (POST, PUT, DELETE)', async () => {
+  it('permite ao morador cadastrar, mas barra edição e exclusão', async () => {
     const criado = await request(app)
       .post('/compras')
       .set('Cookie', cookieAdmin)
@@ -53,7 +53,7 @@ describe('permissões de compras', () => {
       request(app).delete(`/compras/${id}`).set('Cookie', cookieMorador),
     ]);
 
-    expect([resPost.status, resPut.status, resDelete.status]).toEqual([403, 403, 403]);
+    expect([resPost.status, resPut.status, resDelete.status]).toEqual([201, 403, 403]);
   });
 });
 
@@ -64,26 +64,34 @@ describe('CRUD de itens da casa (admin) e status (todos)', () => {
       .set('Cookie', cookieAdmin)
       .send({ nome: 'Papel higiênico' });
     expect(c1.status).toBe(201);
-    expect(c1.body.item).toMatchObject({ nome: 'Papel higiênico', emFalta: false });
+    expect(c1.body.item).toMatchObject({
+      nome: 'Papel higiênico',
+      quantidade: 0,
+      unidade: 'unidade',
+      minimo: 1,
+      emFalta: true,
+      acabando: false,
+    });
 
     const c2 = await request(app)
       .post('/compras')
       .set('Cookie', cookieAdmin)
-      .send({ nome: 'Café' });
+      .send({ nome: 'Café', quantidade: 3, unidade: 'pacotes', minimo: 2 });
     expect(c2.status).toBe(201);
+    expect(c2.body.item).toMatchObject({ quantidade: 3, unidade: 'pacotes', emFalta: false });
 
     const edicao = await request(app)
       .put(`/compras/${c2.body.item.id}`)
       .set('Cookie', cookieAdmin)
-      .send({ nome: 'Café em pó' });
+      .send({ nome: 'Café em pó', quantidade: 3, unidade: 'pacotes', minimo: 2 });
     expect(edicao.status).toBe(200);
     expect(edicao.body.item.nome).toBe('Café em pó');
 
     const lista = await request(app).get('/compras').set('Cookie', cookieMorador);
     expect(lista.status).toBe(200);
     expect(lista.body.itens.map((i: { nome: string }) => i.nome)).toEqual([
-      'Café em pó',
       'Papel higiênico',
+      'Café em pó',
     ]);
 
     const exclusao = await request(app)
@@ -95,25 +103,35 @@ describe('CRUD de itens da casa (admin) e status (todos)', () => {
     expect(listaFinal.body.itens).toHaveLength(1);
   });
 
-  it('permite a qualquer morador alternar o status entre Em estoque e Em falta', async () => {
+  it('permite a qualquer morador ajustar a quantidade e marca acabando e em falta', async () => {
     const { body } = await request(app)
       .post('/compras')
       .set('Cookie', cookieAdmin)
-      .send({ nome: 'Óleo de cozinha' });
+      .send({ nome: 'Óleo de cozinha', quantidade: 3, unidade: 'garrafas', minimo: 2 });
     const id = body.item.id as string;
+    const ajustar = (quantidade: unknown) =>
+      request(app)
+        .patch(`/compras/${id}/quantidade`)
+        .set('Cookie', cookieMorador)
+        .send({ quantidade });
 
-    const paraEmFalta = await request(app)
-      .patch(`/compras/${id}/status`)
-      .set('Cookie', cookieMorador);
-    expect(paraEmFalta.status).toBe(200);
-    expect(paraEmFalta.body.item.emFalta).toBe(true);
+    const acabando = await ajustar(1);
+    expect(acabando.status).toBe(200);
+    expect(acabando.body.item).toMatchObject({ quantidade: 1, acabando: true, emFalta: false });
 
-    const paraEmEstoque = await request(app)
-      .patch(`/compras/${id}/status`)
-      .set('Cookie', cookieMorador)
-      .send({ emFalta: false });
-    expect(paraEmEstoque.status).toBe(200);
-    expect(paraEmEstoque.body.item.emFalta).toBe(false);
+    const zerado = await ajustar(0);
+    expect(zerado.body.item).toMatchObject({ quantidade: 0, acabando: false, emFalta: true });
+
+    const reposto = await ajustar(5);
+    expect(reposto.body.item).toMatchObject({ quantidade: 5, acabando: false, emFalta: false });
+
+    const invalidos = await Promise.all([
+      ajustar(-1),
+      ajustar(1.5),
+      ajustar('dois'),
+      ajustar(undefined),
+    ]);
+    expect(invalidos.map((r) => r.status)).toEqual([400, 400, 400, 400]);
   });
 
   it('valida nome inválido, duplicidade e item inexistente', async () => {
@@ -132,8 +150,9 @@ describe('CRUD de itens da casa (admin) e status (todos)', () => {
     expect(invalido.status).toBe(400);
 
     const naoExiste = await request(app)
-      .patch('/compras/item-inexistente/status')
-      .set('Cookie', cookieMorador);
+      .patch('/compras/item-inexistente/quantidade')
+      .set('Cookie', cookieMorador)
+      .send({ quantidade: 1 });
     expect(naoExiste.status).toBe(404);
   });
 });

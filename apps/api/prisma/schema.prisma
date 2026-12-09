@@ -238,11 +238,13 @@ model PedidoTroca {
 }
 
 model ItemCasa {
-  id        String   @id @default(cuid())
-  nome      String
-  emFalta   Boolean  @default(false) @map("em_falta")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         String   @id @default(cuid())
+  nome       String
+  quantidade Int      @default(0)
+  unidade    String   @default("unidade")
+  minimo     Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   @@map("itens_casa")
 }

@@ -6,11 +6,13 @@ import { useSessao } from '../auth/useSessao';
 import { useMoradores } from './api';
 import { ConfirmarStatus } from './ConfirmarStatus';
 import { FormMorador } from './FormMorador';
+import { RedefinirSenha } from './RedefinirSenha';
 
 type ModalAberto =
   | { tipo: 'novo' }
   | { tipo: 'editar'; morador: Morador }
   | { tipo: 'status'; morador: Morador }
+  | { tipo: 'senha'; morador: Morador }
   | null;
 
 const rotuloPerfil = { ADMIN: 'Administrador', MORADOR: 'Morador' } as const;
@@ -85,6 +87,7 @@ export function MoradoresPage() {
                       ehVoce={morador.id === usuario?.id}
                       aoEditar={() => setModal({ tipo: 'editar', morador })}
                       aoAlterarStatus={() => setModal({ tipo: 'status', morador })}
+                      aoRedefinirSenha={() => setModal({ tipo: 'senha', morador })}
                     />
                   ))}
                 </tbody>
@@ -126,7 +129,9 @@ export function MoradoresPage() {
             : undefined
         }
       >
-        {modal?.tipo === 'status' ? (
+        {modal?.tipo === 'senha' ? (
+          <RedefinirSenha key={modal.morador.id} morador={modal.morador} aoConcluir={fecharModal} />
+        ) : modal?.tipo === 'status' ? (
           <ConfirmarStatus
             key={modal.morador.id}
             morador={modal.morador}
@@ -149,6 +154,7 @@ export function MoradoresPage() {
 
 function tituloModal(modal: ModalAberto) {
   if (modal?.tipo === 'editar') return `Editar ${modal.morador.nome}`;
+  if (modal?.tipo === 'senha') return `Redefinir a senha de ${modal.morador.nome}`;
   if (modal?.tipo === 'status') {
     return `${modal.morador.ativo ? 'Desativar' : 'Reativar'} ${modal.morador.nome}?`;
   }
@@ -160,10 +166,17 @@ type LinhaMoradorProps = {
   ehVoce: boolean;
   aoEditar: () => void;
   aoAlterarStatus: () => void;
+  aoRedefinirSenha: () => void;
 };
 
-function LinhaMorador({ morador, ehVoce, aoEditar, aoAlterarStatus }: LinhaMoradorProps) {
-  const { editar: Editar, desativar: Desativar, ativar: Ativar } = iconesAcao;
+function LinhaMorador({
+  morador,
+  ehVoce,
+  aoEditar,
+  aoAlterarStatus,
+  aoRedefinirSenha,
+}: LinhaMoradorProps) {
+  const { editar: Editar, desativar: Desativar, ativar: Ativar, senha: Senha } = iconesAcao;
 
   return (
     <tr>
@@ -182,6 +195,9 @@ function LinhaMorador({ morador, ehVoce, aoEditar, aoAlterarStatus }: LinhaMorad
         <span className="flex justify-end gap-2">
           <IconButton rotulo={`Editar ${morador.nome}`} onClick={aoEditar}>
             <Editar />
+          </IconButton>
+          <IconButton rotulo={`Redefinir a senha de ${morador.nome}`} onClick={aoRedefinirSenha}>
+            <Senha />
           </IconButton>
           {!ehVoce &&
             (morador.ativo ? (

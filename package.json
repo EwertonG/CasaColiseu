@@ -23,6 +23,7 @@
   },
   "type": "module",
   "scripts": {
+    "iniciar": "node scripts/iniciar.mjs",
     "dev": "concurrently -n api,web -c yellow,cyan \"npm run dev -w @casacoliseu/api\" \"npm run dev -w @casacoliseu/web\"",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -34,6 +35,7 @@
     "db:migrate": "npm run db:migrate -w @casacoliseu/api",
     "db:seed": "npm run db:seed -w @casacoliseu/api",
     "db:studio": "npm run db:studio -w @casacoliseu/api",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "db:deploy": "npm run db:deploy -w @casacoliseu/api"
   }
 }

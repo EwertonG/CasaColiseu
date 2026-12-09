@@ -53,8 +53,8 @@ export function InicioPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-5xl">{resumo.titulo}</h1>
-        <p className="mt-2 text-lg text-texto-suave">{resumo.subtitulo}</p>
+        <h1 className="font-sans text-3xl font-semibold">{resumo.titulo}</h1>
+        <p className="mt-1 text-texto-suave">{resumo.subtitulo}</p>
       </header>
 
       <div className="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">

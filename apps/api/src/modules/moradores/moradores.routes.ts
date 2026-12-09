@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { alterarStatusSchema, criarMoradorSchema, editarMoradorSchema } from '@casacoliseu/shared';
+import {
+  alterarStatusSchema,
+  criarMoradorSchema,
+  editarMoradorSchema,
+  redefinirSenhaSchema,
+} from '@casacoliseu/shared';
 import { requireAdmin, requireAuth, usuarioLogado } from '../../middlewares/auth';
 import {
   alterarStatus,
@@ -7,6 +12,7 @@ import {
   editarMorador,
   listarAtivos,
   listarMoradores,
+  redefinirSenha,
 } from './moradores.service';
 
 export const moradoresRoutes = Router();
@@ -38,4 +44,10 @@ moradoresRoutes.patch('/:id/status', async (req, res) => {
   const { ativo } = alterarStatusSchema.parse(req.body);
   const morador = await alterarStatus(req.params.id, ativo, usuarioLogado(req));
   res.json({ morador });
+});
+
+moradoresRoutes.put('/:id/senha', async (req, res) => {
+  const { senha } = redefinirSenhaSchema.parse(req.body);
+  await redefinirSenha(req.params.id, senha);
+  res.status(204).end();
 });
